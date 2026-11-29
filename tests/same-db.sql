@@ -147,7 +147,9 @@ select 'PASS: same catalogue, snapshots, ownership, teams, secrecy, reveal, immu
 do $$declare u uuid:=gen_random_uuid();sid uuid;code text;p uuid[];j jsonb;i integer;
 begin
  insert into auth.users values(u);perform set_config('request.jwt.claim.sub',u::text,false);
- j:=public.same_create(1,null);sid:=(j->>'session_id')::uuid;code:=j->>'join_code';assert j->>'ok'='true',j::text;
+ -- A fixed association question: team questions only accept names, which would make the free answer below random.
+ j:=public.same_question_save(null,'Nenne eine Farbe für den Test.','association');assert j->>'ok'='true',j::text;
+ j:=public.same_create(1,array[(j->>'id')::bigint]);sid:=(j->>'session_id')::uuid;code:=j->>'join_code';assert j->>'ok'='true',j::text;
  for i in 1..4 loop p:=p||(public.same_join(code,'Kind'||i,repeat(i::text,64))->>'player_id')::uuid;end loop;
  for i in 1..4 loop assert public.same_manage(sid,0,'lobby','assign',p[i],case when i<=2 then 1 else 2 end,null)->>'ok'='true';end loop;
  assert public.same_host_action(sid,0,'lobby','start')->>'ok'='true';
