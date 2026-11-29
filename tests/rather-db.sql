@@ -13,6 +13,10 @@ create table private.bluff_sessions(join_code text,phase text);
 create table private.yesno_sessions(join_code text,phase text);
 \ir ../supabase/rather.sql
 \ir ../supabase/rather_layout.sql
+-- player_kick.sql also redefines the other games' join functions; their tables are not part of this fixture.
+set check_function_bodies=off;
+\ir ../supabase/player_kick.sql
+set check_function_bodies=on;
 
 do $$declare u uuid:=gen_random_uuid();other uuid:=gen_random_uuid();sid uuid;sid2 uuid;a uuid;b uuid;c uuid;d uuid;
  j jsonb;st jsonb;code text;ids bigint[];game uuid;q bigint;
@@ -127,3 +131,30 @@ begin
  assert private.rather_api('host_action',jsonb_build_object('p_session_id',sid,'p_action','end'))->>'error'='NOT_AUTHENTICATED';
 end;$$;
 select 'PASS: Wer würde eher ownership, snapshots, self-vote, secrecy, two-stage reveal, majority/ties, idempotency and end';
+
+-- Host removes a player: votes by and for that person disappear; the same tab may rejoin with another name.
+do $$declare u uuid:=gen_random_uuid();sid uuid;code text;a uuid;b uuid;c uuid;b2 uuid;j jsonb;rev bigint;
+begin
+ insert into auth.users values(u);perform set_config('request.jwt.claim.sub',u::text,false);
+ j:=public.rather_create(1,null);sid:=(j->>'session_id')::uuid;code:=j->>'join_code';assert j->>'ok'='true',j::text;
+ a:=(public.rather_join(code,'Ada',repeat('a',64))->>'player_id')::uuid;
+ b:=(public.rather_join(code,'Unpassend',repeat('b',64))->>'player_id')::uuid;
+ c:=(public.rather_join(code,'Cleo',repeat('c',64))->>'player_id')::uuid;
+ assert public.rather_host_action(sid,0,'lobby','start')->>'ok'='true';
+ assert public.rather_vote(sid,a,repeat('a',64),0,b)->>'ok'='true';
+ assert public.rather_vote(sid,b,repeat('b',64),0,c)->>'ok'='true';
+ select revision into rev from public.rather_live_signals where session_id=sid;
+ perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,false);
+ assert public.classroom_kick_player('rather',sid,b)->>'error'='NOT_OWNER';
+ perform set_config('request.jwt.claim.sub',u::text,false);
+ assert public.classroom_kick_player('rather',sid,b)->>'ok'='true';
+ assert (select revision>rev from public.rather_live_signals where session_id=sid);
+ assert not exists(select 1 from private.rather_votes where session_id=sid and (player_id=b or target_id=b));
+ assert public.rather_player_state(sid,b,repeat('b',64))->>'error'='INVALID_PARTICIPANT_TOKEN';
+ assert public.rather_join(code,'Fremd',repeat('e',64))->>'error'='GAME_ALREADY_STARTED';
+ assert public.rather_join(code,'cleo',repeat('b',64))->>'error'='NAME_TAKEN';
+ j:=public.rather_join(code,'Bernd',repeat('b',64));assert j->>'ok'='true',j::text;b2:=(j->>'player_id')::uuid;
+ assert public.rather_vote(sid,b2,repeat('b',64),0,a)->>'ok'='true';
+ assert jsonb_array_length(public.rather_host_state(sid)->'players')=3;
+end;$$;
+select 'PASS: Wer würde eher removes players and lets the removed tab rejoin' as result;

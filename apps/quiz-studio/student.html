@@ -61,7 +61,7 @@ h2{font-size:1.05rem;margin:0 0 12px}
 <link rel="stylesheet" href="../../shared/live-sidebar.css">
 <link rel="stylesheet" href="student-layout.css?v=flat-1">
 <link rel="stylesheet" href="theme.css?v=design-1">
-<link rel="stylesheet" href="flat.css?v=closer-1">
+<link rel="stylesheet" href="flat.css?v=kick-1">
 </head>
 <body data-quiz-player>
 <div class="wrap">
@@ -145,7 +145,7 @@ function inputChoices(q,idx,locked,revealed,answer){
 }
 function renderRanking(rows){
  if(!rows||!rows.length)return '<div class="waiting">Die Rangliste erscheint, sobald die Lehrkraft das Quiz startet.</div>';
- return '<div class="rank-list">'+rows.map((r,i)=>'<div class="rank-item '+(r.name===participantName?'me ':'')+(r.answered?'answered':'')+'"><span class="rank-no">'+(i+1)+'</span><span class="rank-person">'+esc(r.name)+(r.answered?' <span class="status green">Abgegeben</span>':'')+'</span><span class="score">'+(Number(r.score)||0).toLocaleString('de-DE')+' P</span></div>').join('')+'</div>';
+ return '<div class="rank-list">'+rows.map((r,i)=>'<div class="rank-item '+(r.name===participantName?'me ':'')+(r.answered?'answered':'')+'"><span class="rank-no">'+(i+1)+'</span><span class="rank-person">'+esc(r.name)+(r.answered?'<span class="visually-hidden"> · Abgegeben</span>':'')+'</span><span class="score">'+(Number(r.score)||0).toLocaleString('de-DE')+' P</span></div>').join('')+'</div>';
 }
 function stateSignature(s){
  return [s.status,s.current_index,s.locked,s.revealed,JSON.stringify(s.question_state),JSON.stringify(s.question),JSON.stringify(s.own_response),JSON.stringify(s.leaderboard)].join('|');
@@ -239,7 +239,13 @@ async function refreshState(force){
   const sig=stateSignature(state);
   if(force||sig!==lastRenderedKey){studentState=state;lastRenderedKey=sig;render();}
   else{studentState=state;}
- }catch(err){setConnectionStatus('error','Synchronisation mit Supabase nicht möglich. '+messageFor(err.message));if(err.message==='SESSION_NOT_FOUND'){clearInterval(pollTimer);joinCode='';sessionId='';participantId='';app.innerHTML='<div class="panel"><h1>Teilnahme nicht verfügbar</h1><p class="notice">Diese Sitzung ist nicht mehr verfügbar. Bitte frage deine Lehrkraft nach einem neuen Code.</p><button onclick="location.reload()">Erneut versuchen</button></div>';}else setConnectionStatus('error','Verbindung unterbrochen. Deine Eingaben bleiben erhalten; wir versuchen es automatisch erneut.');}
+ }catch(err){setConnectionStatus('error','Synchronisation mit Supabase nicht möglich. '+messageFor(err.message));if(err.message==='INVALID_PARTICIPANT_TOKEN'){
+   // Removed by the teacher: back to the join form with the code filled in; joining again with another name works.
+   clearInterval(pollTimer);clearInterval(timerTimer);const code=joinCode;sessionId='';participantId='';participantName='';studentState=null;lastRenderedKey='';saveStoredJoin();
+   joinView();const input=document.getElementById('joinCode');if(input)input.value=code;setConnectionStatus('ready','Verbunden');
+   showNotice('Die Lehrkraft hat dich aus dem Quiz entfernt. Du kannst mit einem anderen Namen wieder beitreten.');return;
+  }
+  if(err.message==='SESSION_NOT_FOUND'){clearInterval(pollTimer);joinCode='';sessionId='';participantId='';app.innerHTML='<div class="panel"><h1>Teilnahme nicht verfügbar</h1><p class="notice">Diese Sitzung ist nicht mehr verfügbar. Bitte frage deine Lehrkraft nach einem neuen Code.</p><button onclick="location.reload()">Erneut versuchen</button></div>';}else setConnectionStatus('error','Verbindung unterbrochen. Deine Eingaben bleiben erhalten; wir versuchen es automatisch erneut.');}
  finally{pollBusy=false;}
 }
 window.addEventListener('online',()=>{setConnectionStatus('waiting','Verbindung mit Supabase wird erneut geprüft …');refreshState(true);});

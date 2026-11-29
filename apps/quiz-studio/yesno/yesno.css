@@ -84,7 +84,6 @@ body.yn-student.yn-in-game #app.yn-main{max-width:none}
 .yn-player-standings{position:static;max-height:none;overflow:visible;min-width:0}
 .yn-player-standings>.panel{max-height:none;overflow:visible}
 .yn-score-name{display:flex;align-items:center;gap:8px;min-width:0;overflow-wrap:anywhere}
-.yn-vote-mark{display:inline-grid;place-items:center;flex:0 0 24px;width:24px;height:24px;border-radius:50%;font-size:15px;line-height:1}
 @media(max-width:850px){
  body.yn-in-game #app .yn-grid{grid-template-columns:minmax(0,1fr)}
 }

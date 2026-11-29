@@ -14,6 +14,8 @@ create table public.quiz_live_sessions(join_code text,status text);
 \ir ../supabase/bluff_flow.sql
 \ir ../supabase/bluff_reveal.sql
 \ir ../supabase/bluff_uppercase.sql
+\ir ../supabase/bluff_voting.sql
+\ir ../supabase/player_kick.sql
 
 create table private.bluff_test_fixture(sid uuid,a uuid,b uuid,c uuid,owner_id uuid);
 -- Full two-round game, secrets, duplicates, scores, identity and stale controls.
@@ -56,7 +58,6 @@ begin
  assert public.bluff_submit(sid,a,repeat('a',64),0,' Testlösung ')->>'error'='ANSWER_MATCHES_TRUTH';
  assert public.bluff_submit(sid,a,repeat('a',64),0,'Alte Erfindung')->>'ok'='true';
  assert public.bluff_submit(sid,a,repeat('a',64),0,'Erfundene Lösung')->>'ok'='true';
- assert public.bluff_host_action(sid,0,'bluff','show_answers')->>'error'='WAITING_FOR_ANSWERS';
  assert public.bluff_submit(sid,b,repeat('b',64),0,'erfundene  Lösung!')->>'ok'='true';
  assert public.bluff_submit(sid,c,repeat('c',64),0,'Andere Erfindung')->>'ok'='true';
  st:=public.bluff_player_state(sid,a,repeat('a',64));assert jsonb_array_length(st->'entries')=0;assert st->'own_entry'->>'answer'='ERFUNDENE LÖSUNG';assert st->'correct_answer'='null'::jsonb;
@@ -67,22 +68,25 @@ begin
  assert public.bluff_host_action(sid,0,'bluff','expire')->>'ok'='true';
  assert public.bluff_host_state(sid)->>'phase'='bluff';
  assert public.bluff_host_action(sid,0,'bluff','show_answers')->>'ok'='true';
- assert public.bluff_host_state(sid)->>'phase'='answers';
+ -- Showing the answers opens the vote at once.
+ assert public.bluff_host_state(sid)->>'phase'='vote';
  select id into truth from private.bluff_options where session_id=sid and round_index=0 and is_truth;
  select id into fake from private.bluff_options where session_id=sid and round_index=0 and cardinality(author_ids)=2;
  assert (select count(*)=3 from private.bluff_options where session_id=sid and round_index=0);
  assert (select count(*)=1 from private.bluff_options where session_id=sid and round_index=0 and is_truth);
  st:=public.bluff_player_state(sid,c,repeat('c',64));assert not(st->'options'->0?'is_truth');assert not(st->'options'->0?'authors');assert not(st->'options'->0?'voters');
- assert public.bluff_vote(sid,a,repeat('a',64),0,truth)->>'error'='PHASE_CHANGED';
  assert public.bluff_submit(sid,a,repeat('a',64),0,'Zu spät geändert')->>'error'='PHASE_CHANGED';
- assert public.bluff_host_action(sid,0,'answers','start_vote')->>'ok'='true';
+ assert public.bluff_host_action(sid,0,'vote','start_vote')->>'error'='INVALID_ACTION';
  assert public.bluff_vote(sid,a,repeat('a',64),0,fake)->>'error'='OWN_VOTE_FORBIDDEN';
  assert public.bluff_vote(sid,b,repeat('b',64),0,fake)->>'error'='OWN_VOTE_FORBIDDEN';
  assert public.bluff_vote(sid,a,repeat('a',64),0,truth)->>'ok'='true';
  assert public.bluff_vote(sid,a,repeat('a',64),0,truth)->>'ok'='true';
  assert public.bluff_vote(sid,a,repeat('a',64),0,fake)->>'error'='OWN_VOTE_FORBIDDEN';
  assert public.bluff_vote(sid,b,repeat('b',64),0,truth)->>'ok'='true';
+ -- A vote can be changed until the host closes the voting; only the last choice counts.
+ assert public.bluff_vote(sid,c,repeat('c',64),0,truth)->>'ok'='true';
  assert public.bluff_vote(sid,c,repeat('c',64),0,fake)->>'ok'='true';
+ assert (select count(*)=1 and bool_and(option_id=fake) from private.bluff_votes where session_id=sid and player_id=c);
  assert public.bluff_host_action(sid,0,'vote','reveal')->>'ok'='true';
  assert public.bluff_vote(sid,c,repeat('c',64),0,truth)->>'error'='PHASE_CHANGED';
  assert public.bluff_host_state(sid)->>'phase'='leaderboard';
@@ -97,10 +101,11 @@ begin
  assert public.bluff_host_state(sid)->>'phase'='bluff';
  assert public.bluff_host_action(sid,1,'bluff','open_vote')->>'error'='NO_BLUFFS';
  assert public.bluff_submit(sid,a,repeat('a',64),1,'Erfundene Antwort')->>'ok'='true';
- assert public.bluff_host_action(sid,1,'bluff','show_answers')->>'error'='WAITING_FOR_ANSWERS';
- perform public.bluff_submit(sid,b,repeat('b',64),1,'Erfundene Antwort');perform public.bluff_submit(sid,c,repeat('c',64),1,'Erfundene Antwort');
+ -- One answer is enough to show the answers; the others vote without a bluff of their own.
  assert public.bluff_host_action(sid,1,'bluff','show_answers')->>'ok'='true';
- assert public.bluff_host_action(sid,1,'answers','start_vote')->>'ok'='true';
+ assert public.bluff_host_state(sid)->>'phase'='vote';
+ assert public.bluff_submit(sid,b,repeat('b',64),1,'Erfundene Antwort')->>'error'='PHASE_CHANGED';
+ assert (select count(*)=2 from private.bluff_options where session_id=sid and round_index=1);
  assert public.bluff_host_action(sid,1,'vote','timer',5)->>'ok'='true';
  update private.bluff_sessions set deadline=clock_timestamp()-interval '1 second' where id=sid;
  assert public.bluff_vote(sid,b,repeat('b',64),1,truth)->>'error'='TIME_EXPIRED';
@@ -201,8 +206,62 @@ do $$declare owner_id uuid:=gen_random_uuid();qid bigint;sid uuid;a uuid;b uuid;
  st:=public.bluff_player_state(sid,a,repeat('a',64));
  assert (select bool_and(o->>'answer' in ('STRASSE','GRÜSSE AUS KÖLN') and not(o?'is_truth') and not(o?'authors')) from jsonb_array_elements(st->'options') o);
  assert st->'correct_answer'='null'::jsonb;
+ -- Rooms left in the former preview phase can still start the vote.
+ update private.bluff_sessions set phase='answers' where id=sid;
  assert public.bluff_host_action(sid,0,'answers','start_vote')->>'ok'='true';
  assert public.bluff_host_action(sid,0,'vote','reveal')->>'ok'='true';
  assert public.bluff_host_state(sid)->>'correct_answer'='STRASSE';
 end;$$;
 select 'PASS: uppercase API, German Unicode, legacy display, grouped bluffs, length and secret boundaries' as result;
+
+-- Host removes a player; the same tab may rejoin a running game with another name.
+do $$
+declare owner_id uuid:=gen_random_uuid(); sid uuid;code text;a uuid;b uuid;c uuid;b2 uuid;j jsonb;opt uuid;
+begin
+ insert into auth.users(id) values(owner_id);perform set_config('request.jwt.claim.sub',owner_id::text,false);
+ j:=public.bluff_create(1,null);sid:=(j->>'session_id')::uuid;code:=j->>'join_code';
+ a:=(public.bluff_join(code,'Ada',repeat('a',64))->>'player_id')::uuid;
+ b:=(public.bluff_join(code,'Unpassend',repeat('b',64))->>'player_id')::uuid;
+ c:=(public.bluff_join(code,'Cleo',repeat('c',64))->>'player_id')::uuid;
+ -- Removal in the lobby: the name becomes free again.
+ assert public.classroom_kick_player('bluff',sid,c)->>'ok'='true';
+ assert public.bluff_player_state(sid,c,repeat('c',64))->>'error'='INVALID_PARTICIPANT_TOKEN';
+ c:=(public.bluff_join(code,'Cleo',repeat('c',64))->>'player_id')::uuid;assert c is not null;
+ assert public.bluff_host_action(sid,0,'lobby','start')->>'ok'='true';
+ assert public.bluff_submit(sid,b,repeat('b',64),0,'Quatsch')->>'ok'='true';
+ assert public.bluff_submit(sid,a,repeat('a',64),0,'Erfindung')->>'ok'='true';
+ perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,false);
+ assert public.classroom_kick_player('bluff',sid,b)->>'error'='NOT_OWNER';
+ perform set_config('request.jwt.claim.sub','',false);
+ assert public.classroom_kick_player('bluff',sid,b)->>'error'='NOT_AUTHENTICATED';
+ perform set_config('request.jwt.claim.sub',owner_id::text,false);
+ assert public.classroom_kick_player('bluff',sid,b)->>'ok'='true';
+ assert public.classroom_kick_player('bluff',sid,b)->>'ok'='true';
+ assert not exists(select 1 from private.bluff_players where id=b);
+ assert not exists(select 1 from private.bluff_entries where player_id=b);
+ assert public.bluff_player_state(sid,b,repeat('b',64))->>'error'='INVALID_PARTICIPANT_TOKEN';
+ assert jsonb_array_length(public.bluff_host_state(sid)->'players')=2;
+ -- Strangers still cannot join a running game; the removed tab can, but not with a taken name.
+ assert public.bluff_join(code,'Fremd',repeat('e',64))->>'error'='GAME_ALREADY_STARTED';
+ assert public.bluff_join(code,'ada',repeat('b',64))->>'error'='NAME_TAKEN';
+ j:=public.bluff_join(code,'Bernd',repeat('b',64));assert j->>'ok'='true',j::text;b2:=(j->>'player_id')::uuid;
+ assert b2<>b;assert (select score=0 from private.bluff_players where id=b2);
+ assert not exists(select 1 from private.classroom_kicked where session_id=sid and token_hash=encode(sha256(convert_to(repeat('b',64),'UTF8')),'hex'));
+ assert public.bluff_join(code,'Bernd',repeat('b',64))->>'player_id'=b2::text;
+ assert public.bluff_player_state(sid,b2,repeat('b',64))->>'phase'='bluff';
+ -- Removing an author during the vote keeps the option; scoring ignores the removed person.
+ assert public.bluff_host_action(sid,0,'bluff','show_answers')->>'ok'='true';
+ select id into opt from private.bluff_options where session_id=sid and a=any(author_ids);
+ assert public.bluff_vote(sid,c,repeat('c',64),0,opt)->>'ok'='true';
+ assert public.classroom_kick_player('bluff',sid,a)->>'ok'='true';
+ assert exists(select 1 from private.bluff_options where id=opt);
+ assert public.bluff_host_action(sid,0,'vote','reveal')->>'ok'='true';
+ assert (select sum(score)=0 from private.bluff_players where session_id=sid);
+ assert not has_function_privilege('anon','public.classroom_kick_player(text,uuid,uuid)','execute');
+ assert not has_table_privilege('anon','private.classroom_kicked','select');
+ -- A finished game accepts no rejoin.
+ assert public.bluff_host_action(sid,0,'leaderboard','next')->>'ok'='true';
+ assert public.classroom_kick_player('bluff',sid,c)->>'ok'='true';
+ assert public.bluff_join(code,'Cleo2',repeat('c',64))->>'error'='SESSION_NOT_FOUND';
+end;$$;
+select 'PASS: remove players in lobby, game and vote; rejoin only for the removed tab' as result;

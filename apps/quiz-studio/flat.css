@@ -521,7 +521,6 @@ body[data-game] #app .bluff-score{border:var(--flat-line) solid var(--flat-green
 body[data-game] #app .bluff-score.me{box-shadow:inset 0 0 0 var(--flat-line) var(--flat-green)}
 body[data-game] #app .bluff-score:is(.has-answer,.has-vote){background:var(--flat-green);border-color:var(--flat-green);color:var(--flat-white)}
 body[data-game] #app .bluff-score.me:is(.has-answer,.has-vote){box-shadow:inset 0 0 0 var(--flat-line) var(--flat-white)}
-body[data-game] #app .bluff-answer-mark{background:var(--flat-white);color:var(--flat-green)}
 body[data-game] #app .bluff-final-ranking .bluff-score{background:var(--flat-white);color:var(--flat-green)}
 body[data-game] #app .bluff-final-ranking .bluff-score>span:first-child{display:grid;place-items:center;box-sizing:border-box;width:34px;min-width:34px;height:34px;border-radius:50%;background:var(--flat-green);color:var(--flat-white);font-weight:700}
 
@@ -636,7 +635,6 @@ body[data-game="yesno"] #app .yn-lobby-score{border:var(--flat-line) solid var(-
 body[data-game="yesno"] #app .yn-lobby-score.me{box-shadow:inset 0 0 0 var(--flat-line) var(--flat-green)}
 body[data-game="yesno"] #app .yn-lobby-score.has-vote{background:var(--flat-green);border-color:var(--flat-green);color:var(--flat-white)}
 body[data-game="yesno"] #app .yn-lobby-score.me.has-vote{box-shadow:inset 0 0 0 var(--flat-line) var(--flat-white)}
-body[data-game="yesno"] #app .yn-vote-mark{background:var(--flat-white);color:var(--flat-green)}
 body[data-game="yesno"] #app .yn-lobby-empty{border:var(--flat-line) dashed var(--flat-green);border-radius:var(--flat-radius);background:var(--flat-white);color:var(--flat-green)}
 body[data-game="yesno"] #app .yn-final-ranking .yn-lobby-score{background:var(--flat-white);color:var(--flat-green)}
 body[data-game="yesno"] #app .yn-final-ranking .yn-score>span:first-child{display:grid;place-items:center;box-sizing:border-box;width:34px;min-width:34px;height:34px;border-radius:50%;background:var(--flat-green);color:var(--flat-white);font-weight:700}
@@ -688,3 +686,18 @@ body[data-quiz-player] #app .side>.panel :is(button,a.btn),
 body[data-quiz-player] #app .final-result :is(button,a.btn),
 body[data-game] #app :is(.ranking-panel,.bluff-final-result,.yn-lobby-ranking,.panel:has(.yn-final-ranking)) :is(button,a.btn){--flat-green:var(--flat-own)}
 :is(body[data-quiz-player],body[data-game]) #app :is(.rank-item,.bluff-score,.yn-lobby-score).me:is(.me,.answered,.has-answer,.has-vote){border-color:var(--flat-own);box-shadow:inset 0 0 0 var(--flat-line) var(--flat-own)}
+
+/* Remove a player (host views only): a trash icon appears in the row when the pointer is over a name or the
+   row has keyboard focus; on touch screens it stays visible. It takes the row's colour, so it reads on white
+   and on filled rows. Rows only change colour once a person has answered; no extra marks. */
+:is(body[data-studio="quiz"],body[data-game]) #app button.kick-player{display:inline-flex!important;align-items:center;justify-content:center;width:32px!important;min-width:32px!important;height:32px!important;min-height:32px!important;padding:0!important;margin:0!important;border:0!important;border-radius:8px!important;background:transparent!important;color:inherit!important;box-shadow:none!important;opacity:0;cursor:pointer;transition:opacity .12s}
+:is(body[data-studio="quiz"],body[data-game]) #app button.kick-player svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:is(body[data-studio="quiz"],body[data-game]) #app :is(.bluff-score,.yn-lobby-score,.rank-item,.same-person):is(:hover,:focus-within) button.kick-player{opacity:1}
+:is(body[data-studio="quiz"],body[data-game]) #app button.kick-player:is(:hover,:focus-visible){box-shadow:inset 0 0 0 var(--flat-line) currentColor!important}
+@media (hover:none){:is(body[data-studio="quiz"],body[data-game]) #app button.kick-player{opacity:1}}
+@media (prefers-reduced-motion:reduce){:is(body[data-studio="quiz"],body[data-game]) #app button.kick-player{transition:none}}
+body[data-game] #app .bluff-score:has(>.kick-player),
+body.yn-in-game #app .yn-lobby-score:has(>.kick-player){grid-template-columns:30px minmax(0,1fr) auto auto}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .rank-item:has(>.kick-player){grid-template-columns:28px minmax(0,1fr) auto auto}
+body[data-game="same"] #app .same-person:has(>.kick-player){position:relative;padding-right:40px}
+body[data-game="same"] #app .same-person>.kick-player{position:absolute;top:4px;right:4px}

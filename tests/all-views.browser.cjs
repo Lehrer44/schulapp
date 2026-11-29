@@ -138,8 +138,9 @@ for(const format of ['bluff','yesno'])for(const mode of ['host','player'])for(co
       assert(control.y<answer.y+answer.height&&control.y+control.height>answer.y,'Choice aligns vertically with the answer');
       assert(control.width>=44&&control.height>=44,'Choice has a touch-sized target');
       await choice.focus();await page.keyboard.press('Space');
-      await page.waitForFunction(()=>document.querySelector('input[data-action="vote"]')?.checked&&document.querySelector('input[data-action="vote"]').disabled);
-      assert.equal(await choice.isChecked(),true);assert.equal(await choice.isDisabled(),true);
+      // The vote stays changeable until the host closes the voting.
+      await page.waitForFunction(()=>document.querySelector('input[data-action="vote"]')?.checked&&!document.querySelector('input[data-action="vote"]').disabled);
+      assert.equal(await choice.isChecked(),true);assert.equal(await choice.isDisabled(),false);
       assert.equal((await own.innerText()).trim(),'LICHT','Own answer stays free of vote comments');
      }
      if(name==='bluff-player-ended')assert.deepEqual(await page.locator('.bluff-final-ranking .bluff-score.me').evaluate(el=>{const c=getComputedStyle(el);return [c.backgroundColor,c.boxShadow];}),['rgb(255, 255, 255)','rgb(50, 154, 119) 0px 0px 0px 2px inset']);

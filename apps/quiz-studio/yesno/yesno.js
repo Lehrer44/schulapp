@@ -69,12 +69,16 @@
  function results(){
   return '<div class="yn-result-total"><span>Ja:</span><strong class="yn-total">'+state.yes_count+'</strong></div><div>'+state.results.map(r=>'<div class="yn-result-row"><strong class="yn-result-name">'+esc(r.name)+'</strong><span class="yn-result-estimate">Tipp <span class="yn-estimate-chip">'+(r.estimate===null?'–':r.estimate)+'</span></span><span class="yn-result-answer">'+(state.reveal_answers&&typeof r.answer==='boolean'?'<span class="yn-revealed-answer '+(r.answer?'is-yes':'is-no')+'">'+(r.answer?'Ja':'Nein')+'</span>':'')+'</span><span class="yn-points">+'+r.points+'P</span></div>').join('')+'</div>';
  }
+ const kickIcon='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>';
+ function kickButton(p){return isHost?'<button type="button" class="kick-player" data-kick="'+esc(p.id)+'" aria-label="'+esc(p.name)+' entfernen" title="'+esc(p.name)+' entfernen">'+kickIcon+'</button>':'';}
+ async function kickPlayer(id){if(actionBusy||!room)return;actionBusy=true;say('');try{await call('classroom_kick_player',{p_kind:'yesno',p_session_id:room,p_player_id:id});}catch(err){say(error(err));}finally{actionBusy=false;signature='';await refresh();}}
+ app.addEventListener('click',e=>{const b=isHost&&e.target.closest('[data-kick]');if(b)kickPlayer(b.dataset.kick);});
  function scoreboard(final=false){
   const terminal=['finished','ended'].includes(state.phase);
   const rows=state.players.map((p,i)=>{
    const submitted=state.phase==='question'&&p.submitted;
    const rank=terminal?1+state.players.filter(other=>Number(other.score)>Number(p.score)).length:i+1;
-   return '<div class="yn-score yn-lobby-score '+(p.id===credentials?.player?'me ':'')+(submitted?'has-vote':'')+'" data-player-id="'+esc(p.id)+'"><span>'+rank+'</span><strong class="yn-score-name">'+esc(p.name)+(submitted?'<span class="yn-vote-mark" role="img" aria-label="Stimme abgegeben" title="Stimme abgegeben">✓</span>':'')+'</strong><b>'+p.score+' P</b></div>';
+   return '<div class="yn-score yn-lobby-score '+(p.id===credentials?.player?'me ':'')+(submitted?'has-vote':'')+'" data-player-id="'+esc(p.id)+'"><span>'+rank+'</span><strong class="yn-score-name">'+esc(p.name)+(submitted?'<span class="visually-hidden"> · Stimme abgegeben</span>':'')+'</strong>'+kickButton(p)+'<b>'+p.score+' P</b></div>';
   }).join('');
   const content=rows?'<div class="yn-lobby-score-list">'+rows+'</div>':'<div class="yn-lobby-empty">noch keine Teilnehmer</div>';return final?content:'<section class="panel yn-lobby-ranking"><h2>Rangliste</h2>'+content+'</section>';
  }
@@ -158,7 +162,13 @@
    setConnectionStatus('ready',['lobby','finished','ended'].includes(data.phase)?'Mit Supabase verbunden':'Verbunden · Spielstand aktualisiert.');
   }catch(err){
    setConnectionStatus('error','Verbindung unterbrochen. Wir versuchen es automatisch erneut.');
-   if(!isHost&&err.code==='INVALID_PARTICIPANT_TOKEN'){clearInterval(poll);if(channel)client.removeChannel(channel);room=null;renderJoin();}
+   if(!isHost&&err.code==='INVALID_PARTICIPANT_TOKEN'){
+    // Removed by the host (or the room was reset): keep only the token, so this tab may rejoin with another name.
+    clearInterval(poll);clearInterval(tick);if(channel)client.removeChannel(channel);channel=null;
+    const code=credentials?.code||(params.get('code')||'').toUpperCase();credentials={token:credentials?.token||token(),code};if(code)storeCredentials(code);
+    room=null;state=null;signature='';renderJoin();setConnectionStatus('ready','Mit Supabase verbunden');
+    say('Die Spielleitung hat dich aus dem Spiel entfernt. Du kannst mit einem anderen Namen wieder beitreten.');return;
+   }
    say(error(err));
   }finally{refreshBusy=false;if(refreshAgain){refreshAgain=false;queueMicrotask(refresh);}}
  }
