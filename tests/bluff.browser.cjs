@@ -3,9 +3,9 @@ const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),
 const {chromium}=require('playwright');const root=path.resolve(__dirname,'..'),output=path.join(root,'test-results');fs.mkdirSync(output,{recursive:true});
 const teacher='11111111-1111-4111-8111-111111111111',sqlLiteral=s=>"'"+String(s).replace(/'/g,"''")+"'";
 function sql(query){return execFileSync('psql',['-X','-A','-t','-v','ON_ERROR_STOP=1','-c',query],{encoding:'utf8',env:process.env}).trim().split('\n').filter(Boolean).at(-1);}
-const signatures={bluff_quiz_list:[],bluff_quiz_save:['p_id','p_name','p_question_ids'],bluff_quiz_delete:['p_id'],bluff_quiz_start:['p_id'],bluff_question_list:[],bluff_owned_sessions:[],bluff_question_save:['p_id','p_question','p_correct_answer','p_category','p_source_url'],bluff_question_delete:['p_id'],bluff_create:['p_round_count','p_question_ids'],bluff_host_state:['p_session_id'],bluff_host_action:['p_session_id','p_round','p_phase','p_action','p_seconds','p_reveal_count'],bluff_join:['p_code','p_name','p_token'],bluff_player_state:['p_session_id','p_player_id','p_token'],bluff_submit:['p_session_id','p_player_id','p_token','p_round','p_answer'],bluff_vote:['p_session_id','p_player_id','p_token','p_round','p_option_id'],classroom_resolve_code:['p_join_code','p_kind_hint']};
+const signatures={bluff_quiz_list:[],bluff_quiz_save:['p_id','p_name','p_question_ids'],bluff_quiz_delete:['p_id'],bluff_quiz_start:['p_id'],bluff_question_list:[],bluff_owned_sessions:[],bluff_question_save:['p_id','p_question','p_correct_answer','p_category','p_source_url'],bluff_question_delete:['p_id'],bluff_create:['p_round_count','p_question_ids'],bluff_host_state:['p_session_id'],bluff_host_action:['p_session_id','p_round','p_phase','p_action','p_seconds','p_reveal_count'],bluff_join:['p_code','p_name','p_token'],bluff_player_state:['p_session_id','p_player_id','p_token'],bluff_submit:['p_session_id','p_player_id','p_token','p_round','p_answer'],bluff_vote:['p_session_id','p_player_id','p_token','p_round','p_option_id'],classroom_resolve_code:['p_join_code','p_kind_hint'],classroom_kick_player:['p_kind','p_session_id','p_player_id']};
 function value(v){if(v===null||v===undefined)return 'null';if(Array.isArray(v))return 'array['+v.map(x=>Number(x)).join(',')+']::bigint[]';if(typeof v==='number')return String(v);return sqlLiteral(v);}
-const hostNames=new Set(['bluff_quiz_list','bluff_quiz_save','bluff_quiz_delete','bluff_quiz_start','bluff_question_list','bluff_question_save','bluff_question_delete','bluff_owned_sessions','bluff_create','bluff_host_state','bluff_host_action']);
+const hostNames=new Set(['bluff_quiz_list','bluff_quiz_save','bluff_quiz_delete','bluff_quiz_start','bluff_question_list','bluff_question_save','bluff_question_delete','bluff_owned_sessions','bluff_create','bluff_host_state','bluff_host_action','classroom_kick_player']);
 sql('insert into auth.users(id) values('+sqlLiteral(teacher)+') on conflict do nothing');
 const calls=[];
 const server=http.createServer();
@@ -157,31 +157,40 @@ server.on('request',async(req,res)=>{
  await players[0].locator('#bluffAnswer').evaluate(el=>{el.value='abßcd';el.setSelectionRange(3,3);el.dispatchEvent(new InputEvent('input',{bubbles:true}));});
  assert.equal(await players[0].locator('#bluffAnswer').inputValue(),'ABSSCD');
  assert.equal(await players[0].locator('#bluffAnswer').evaluate(el=>el.selectionStart),4);
- for(let i=0;i<players.length;i++){await players[i].locator('#bluffAnswer').fill(i<2?'Ein gemeinsamer Bluff':'Eine andere Erfindung');await players[i].locator('#sendBluff').click();await players[i].getByText('✓ Gespeichert: '+(i<2?'EIN GEMEINSAMER BLUFF':'EINE ANDERE ERFINDUNG'),{exact:true}).waitFor();assert.equal(await players[i].locator('#sendBluff').innerText(),'Antwort aktualisieren');}
+ for(let i=0;i<players.length;i++){await players[i].locator('#bluffAnswer').fill(i<2?'Ein gemeinsamer Bluff':'Eine andere Erfindung');await players[i].locator('#sendBluff').click();await players[i].getByText('✓ Gespeichert: '+(i<2?'EIN GEMEINSAMER BLUFF':'EINE ANDERE ERFINDUNG'),{exact:true}).waitFor();assert.equal(await players[i].locator('#sendBluff').innerText(),'Antwort aktualisieren');
+  // The first answer is enough: the host may show the answers without waiting for everyone.
+  if(i===0)await host.waitForFunction(()=>!document.querySelector('[data-action="show_answers"]').disabled);}
  await players[0].reload();await players[0].locator('#bluffAnswer').waitFor();assert.equal(await players[0].locator('#bluffAnswer').inputValue(),'EIN GEMEINSAMER BLUFF');
  assert.equal(await players[0].locator('.bluff-option').count(),0);const own=await players[0].evaluate(()=>window.__payloads.filter(p=>p.name==='bluff_player_state').at(-1).data.data);assert.deepEqual(own.entries,[]);assert.equal(own.correct_answer,null);
  await host.waitForFunction(()=>window.__payloads.filter(p=>p.name==='bluff_host_state').at(-1)?.data.data.players.every(p=>p.submitted));
  const hidden=await host.evaluate(()=>window.__payloads.filter(p=>p.name==='bluff_host_state').at(-1).data.data);assert.deepEqual(hidden.entries,[]);assert.deepEqual(hidden.options,[]);assert.equal(hidden.correct_answer,null);assert.equal(await host.locator('.bluff-option').count(),0);assert.equal(await host.getByText('EIN GEMEINSAMER BLUFF',{exact:true}).count(),0);
  
  await host.locator('.bluff-score.has-answer').nth(2).waitFor();
- assert.equal(await host.locator('.bluff-score.has-answer .bluff-answer-mark').count(),3);
+ // Answered rows are only filled with colour: no tick and no status text on screen.
+ assert.equal(await host.locator('.bluff-score.has-answer').count(),3);assert.equal(await host.locator('.bluff-score .bluff-answer-mark').count(),0);assert.equal(await host.locator('.ranking-panel').getByText('✓').count(),0);
+ assert.equal(await host.locator('.bluff-score.has-answer').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(255, 102, 0)');
  assert.equal(await host.getByText(/haben eine Antwort eingegeben/).count(),0);
  await checkBoard('bluff');
 await host.screenshot({path:path.join(output,'bluff-hidden-host.png'),fullPage:true});
  await host.locator('[data-action="show_answers"]').click();for(const page of players)await page.locator('.bluff-option').first().waitFor();
  assert.equal(await host.locator('.bluff-option').count(),3);assert((await host.locator('.bluff-option h3').allTextContents()).every(t=>t===t.toUpperCase()));
- for(const page of players){assert.equal(await page.locator('[data-action="vote"]').count(),0);assert.equal(await page.locator('#bluffForm').count(),0);const preview=await page.evaluate(()=>window.__payloads.filter(p=>p.name==='bluff_player_state').at(-1).data.data);assert.equal(preview.phase,'answers');assert(preview.options.every(o=>!('authors' in o)&&!('is_truth' in o)&&!('voters' in o)));}
+ // Showing the answers starts the vote immediately.
+ for(const page of players){await page.locator('[data-action="vote"]').first().waitFor();assert.equal(await page.locator('#bluffForm').count(),0);const preview=await page.evaluate(()=>window.__payloads.filter(p=>p.name==='bluff_player_state').at(-1).data.data);assert.equal(preview.phase,'vote');assert(preview.options.every(o=>!('authors' in o)&&!('is_truth' in o)&&!('voters' in o)));}
  const anonymous=await host.evaluate(()=>window.__payloads.filter(p=>p.name==='bluff_host_state').at(-1).data.data);assert(anonymous.options.every(o=>!('authors' in o)&&!('is_truth' in o)&&!('voters' in o)));assert.deepEqual(anonymous.entries,[]);
- await checkBoard('answers');await checkPlayer(players[0],'answers');await host.screenshot({path:path.join(output,'bluff-anonymous-host.png'),fullPage:true});await players[0].screenshot({path:path.join(output,'bluff-anonymous-mobile.png'),fullPage:true});
- await host.locator('[data-action="start_vote"]').click();for(const page of players)await page.locator('[data-action="vote"]').first().waitFor();
+ assert.equal(await host.locator('[data-action="start_vote"]').count(),0);await host.screenshot({path:path.join(output,'bluff-anonymous-host.png'),fullPage:true});await players[0].screenshot({path:path.join(output,'bluff-anonymous-mobile.png'),fullPage:true});
  await checkBoard('vote');await checkPlayer(players[0],'vote');assert.equal(await host.locator('.bluff-score.has-answer,.bluff-score.has-vote').count(),0);
 
  const truth=sql('select id from private.bluff_options where session_id='+sqlLiteral(sid)+' and round_index=0 and is_truth');const fake=sql('select id from private.bluff_options where session_id='+sqlLiteral(sid)+' and round_index=0 and cardinality(author_ids)=2');
  assert.equal(await players[0].locator('[data-option-id="'+fake+'"] input').count(),0);assert.equal((await players[0].locator('[data-option-id="'+fake+'"]').innerText()).trim(),'EIN GEMEINSAMER BLUFF');const votePayload=await players[2].evaluate(()=>window.__payloads.filter(p=>p.name==='bluff_player_state').at(-1).data.data);assert(votePayload.options.every(o=>!('authors' in o)&&!('is_truth' in o)&&!('voters' in o)));
- await players[0].locator('[data-action="vote"][data-id="'+truth+'"]').click();await players[1].locator('[data-action="vote"][data-id="'+truth+'"]').click();await players[2].locator('[data-action="vote"][data-id="'+fake+'"]').click();
- await players[2].getByText('✓ Deine Stimme ist gespeichert.',{exact:true}).waitFor();
+ const saved='✓ Deine Stimme ist gespeichert. Du kannst sie ändern, bis die Spielleitung die Abstimmung beendet.';
+ await players[0].locator('[data-action="vote"][data-id="'+truth+'"]').click();await players[1].locator('[data-action="vote"][data-id="'+truth+'"]').click();
+ // A mis-tap can be corrected until the host closes the vote; only the last choice counts.
+ await players[2].locator('[data-action="vote"][data-id="'+truth+'"]').click();await players[2].getByText(saved,{exact:true}).waitFor();
+ assert(await players[2].locator('[data-action="vote"][data-id="'+fake+'"]').isEnabled());
+ await players[2].locator('[data-action="vote"][data-id="'+fake+'"]').click();await players[2].waitForFunction(id=>document.querySelector('[data-action="vote"][data-id="'+id+'"]')?.checked,fake);
+ assert.equal(sql("select option_id from private.bluff_votes v join private.bluff_players p on p.id=v.player_id where p.session_id="+sqlLiteral(sid)+" and p.name='Cleo'"),fake);
  await host.locator('.bluff-score.has-vote').nth(2).waitFor();
- assert.equal(await host.locator('.has-vote [aria-label="Stimme abgegeben"]').count(),3);
+ assert.equal(await host.locator('.has-vote .visually-hidden').count(),3);assert.equal(await host.locator('.ranking-panel').getByText('✓').count(),0);
 await players[2].screenshot({path:path.join(output,'bluff-vote-mobile.png'),fullPage:true});assert(await players[2].evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await host.locator('[data-action="reveal"]').click();await host.waitForFunction(()=>document.querySelectorAll('.bluff-option.revealed').length===3);assert.equal(await host.locator('[data-action="reveal_next"]').count(),0);
  await host.locator('.bluff-option.truth').waitFor();await checkBoard('leaderboard');
@@ -208,13 +217,31 @@ await players[2].screenshot({path:path.join(output,'bluff-vote-mobile.png'),full
   await players[i].locator('.bluff-lobby-rules').waitFor();
  }
  await host.waitForFunction(()=>document.querySelectorAll('.bluff-score').length===3);
+ // Remove a player with an unsuitable name: the trash icon appears on hover, the tab returns to the join form.
+ const extraContext=await context(false,{width:390,height:844}),extra=await extraContext.newPage();extra.on('pageerror',e=>errors.push(e.message));
+ await extra.goto(base+'/apps/quiz-studio/bluff/student.html?code='+finalCode);await extra.locator('#playerName').fill('Unpassend');await extra.locator('#joinForm button').click();await extra.locator('.bluff-lobby-rules').waitFor();
+ await host.waitForFunction(()=>document.querySelectorAll('.bluff-score').length===4);
+ assert.equal(await extra.locator('.kick-player').count(),0,'Players never see the remove button');
+ const kickRow=host.locator('.bluff-score').filter({hasText:'Unpassend'}),kickButton=kickRow.locator('.kick-player');
+ assert.equal(await kickButton.getAttribute('aria-label'),'Unpassend entfernen');
+ assert.equal(await kickButton.evaluate(el=>getComputedStyle(el).opacity),'0');
+ await kickRow.hover();await host.waitForFunction(()=>[...document.querySelectorAll('.bluff-score')].some(r=>r.textContent.includes('Unpassend')&&getComputedStyle(r.querySelector('.kick-player')).opacity==='1'));
+ await host.screenshot({path:path.join(output,'bluff-kick-hover-desktop.png'),fullPage:true});
+ await kickButton.click();await host.waitForFunction(()=>document.querySelectorAll('.bluff-score').length===3);
+ await extra.getByText('Die Spielleitung hat dich aus dem Spiel entfernt. Du kannst mit einem anderen Namen wieder beitreten.',{exact:true}).waitFor();
+ assert.equal(await extra.locator('#roomCode').inputValue(),finalCode);await extra.screenshot({path:path.join(output,'bluff-kicked-mobile.png'),fullPage:true});
  await host.locator('.bluff-start-card').focus();await host.keyboard.press('Enter');
+ // The removed tab may rejoin the running game with another name; strangers may not.
+ await extra.locator('#playerName').fill('Dora');await extra.locator('#joinForm button').click();await extra.locator('#bluffAnswer').waitFor();
+ await host.waitForFunction(()=>document.querySelectorAll('.bluff-score').length===4);
+ await host.locator('.bluff-score').filter({hasText:'Dora'}).hover();await host.locator('.bluff-score').filter({hasText:'Dora'}).locator('.kick-player').click();
+ await host.waitForFunction(()=>document.querySelectorAll('.bluff-score').length===3);await extra.locator('#joinForm').waitFor();
  for(let i=0;i<players.length;i++){
   await players[i].locator('#bluffAnswer').fill('Erfundene Testantwort '+(i+1));await players[i].locator('#sendBluff').click();
   await players[i].getByText(/✓ Gespeichert:/).waitFor();
  }
  await host.locator('[data-action="show_answers"]').waitFor();await host.waitForFunction(()=>!document.querySelector('[data-action="show_answers"]').disabled);
- await host.locator('[data-action="show_answers"]').click();await host.locator('[data-action="start_vote"]').click();
+ await host.locator('[data-action="show_answers"]').click();
  const finalTruth=sql('select id from private.bluff_options where session_id='+sqlLiteral(finalSid)+' and round_index=0 and is_truth');
  for(const page of players){await page.locator('[data-action="vote"][data-id="'+finalTruth+'"]').waitFor();await page.locator('[data-action="vote"][data-id="'+finalTruth+'"]').click();}
  await host.locator('[data-action="reveal"]').click();await host.getByRole('button',{name:'Endergebnis anzeigen',exact:true}).waitFor();

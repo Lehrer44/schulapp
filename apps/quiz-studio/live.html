@@ -70,7 +70,7 @@ h2{font-size:1.15rem;margin:0 0 12px;letter-spacing:-.02em}
 <link rel="stylesheet" href="play-modes.css?v=flat-1">
 <link rel="stylesheet" href="../../shared/live-sidebar.css">
 <link rel="stylesheet" href="theme.css?v=design-1">
-<link rel="stylesheet" href="flat.css?v=closer-1">
+<link rel="stylesheet" href="flat.css?v=kick-1">
 </head>
 <body data-studio="quiz" data-dashboard-view="live">
 <nav class="app-nav" aria-label="Bereichsnavigation"><a href="../../index.html">← SchulApp</a><span aria-hidden="true">/</span><a href="index.html">Quiz Studio</a></nav>
@@ -111,7 +111,7 @@ function leaderboardRows(){return serverLeaderboard;}
 function leaderboardMarkup(){
  const rows=leaderboardRows();
  if(!rows.length)return '<div class="board-status">Noch keine Schülerinnen oder Schüler beigetreten.</div>';
- return '<div class="ranking-list">'+rows.map((r,i)=>'<div class="rank-item '+(r.answered?'answered':'')+'"><span class="rank-num">'+(i+1)+'</span><span class="rank-name">'+esc(r.participant.name)+' '+(r.answered?'<span class="status-pill green">Antwort da</span>':'')+'</span><span class="rank-score">'+(Math.round(r.score*100)/100).toLocaleString('de-DE')+' P</span></div>').join('')+'</div>';
+ return '<div class="ranking-list">'+rows.map((r,i)=>'<div class="rank-item '+(r.answered?'answered':'')+'" data-participant-id="'+esc(r.participant.id)+'"><span class="rank-num">'+(i+1)+'</span><span class="rank-name">'+esc(r.participant.name)+(r.answered?'<span class="visually-hidden"> · Antwort abgegeben</span>':'')+'</span><button type="button" class="kick-player" data-action="kick" data-id="'+esc(r.participant.id)+'" aria-label="'+esc(r.participant.name)+' entfernen" title="'+esc(r.participant.name)+' entfernen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg></button><span class="rank-score">'+(Math.round(r.score*100)/100).toLocaleString('de-DE')+' P</span></div>').join('')+'</div>';
 }
 function joinUrl(){const u=new URL('../../join.html',location.href);u.search='';u.searchParams.set('code',session.join_code);u.searchParams.set('kind','quiz');return u.href;}
 const joinDialog=document.getElementById('joinDialog');
@@ -239,6 +239,7 @@ document.body.addEventListener('click',async function(e){
  const action=el.dataset.action;if(action==='access'){openJoin();return;}if(actionBusy)return;actionBusy=true;actionError='';const observedIndex=session?.current_index;app.querySelectorAll('button[data-action]').forEach(b=>b.disabled=true);el.disabled=true;
  try{
   if(action==='start'){await act('quiz_live_start',{p_session_id:session.id});}
+  else if(action==='kick'){await act('classroom_kick_player',{p_kind:'quiz',p_session_id:session.id,p_player_id:el.dataset.id});}
   else if(action==='judge-correct'||action==='judge-wrong'){await act('quiz_live_judge_entry',{p_session_id:session.id,p_question_index:observedIndex,p_response_id:el.dataset.responseId,p_correct:action==='judge-correct'});}
   else if(action==='back'){if(session.current_index>0)await act('quiz_live_navigate_from',{p_session_id:session.id,p_target_index:observedIndex-1,p_expected_index:observedIndex});}
   else if(action==='next'){const count=session.quiz_snapshot.questions.length;await act('quiz_live_navigate_from',{p_session_id:session.id,p_target_index:observedIndex+1,p_expected_index:observedIndex});}

@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
 const {chromium}=require('playwright'),root=path.resolve(__dirname,'..'),output=path.join(root,'test-results');fs.mkdirSync(output,{recursive:true});
 const teacher='11111111-1111-4111-8111-111111111111',lit=s=>"'"+String(s).replace(/'/g,"''")+"'";
-const signatures={closer_question_list:[],closer_question_save:['p_id','p_question','p_answer','p_unit'],closer_question_delete:['p_id'],closer_quiz_list:[],closer_quiz_save:['p_id','p_name','p_question_ids'],closer_quiz_delete:['p_id'],closer_quiz_start:['p_id'],closer_create:['p_round_count','p_question_ids'],closer_join:['p_code','p_name','p_token'],closer_host_state:['p_session_id'],closer_player_state:['p_session_id','p_player_id','p_token'],closer_host_action:['p_session_id','p_round','p_phase','p_action'],closer_guess:['p_session_id','p_player_id','p_token','p_round','p_value'],classroom_resolve_code:['p_join_code','p_kind_hint']};
+const signatures={closer_question_list:[],closer_question_save:['p_id','p_question','p_answer','p_unit'],closer_question_delete:['p_id'],closer_quiz_list:[],closer_quiz_save:['p_id','p_name','p_question_ids'],closer_quiz_delete:['p_id'],closer_quiz_start:['p_id'],closer_create:['p_round_count','p_question_ids'],closer_join:['p_code','p_name','p_token'],closer_host_state:['p_session_id'],closer_player_state:['p_session_id','p_player_id','p_token'],closer_host_action:['p_session_id','p_round','p_phase','p_action'],closer_guess:['p_session_id','p_player_id','p_token','p_round','p_value'],classroom_resolve_code:['p_join_code','p_kind_hint'],classroom_kick_player:['p_kind','p_session_id','p_player_id']};
 const participant=new Set(['closer_join','closer_player_state','closer_guess','classroom_resolve_code']);
 function value(v){if(v==null)return 'null';if(Array.isArray(v))return 'array['+v.map(Number).join(',')+']::bigint[]';return typeof v==='number'?String(v):lit(v);}
 let serial=Promise.resolve();
@@ -57,6 +57,11 @@ async function rpc(name,args,host){
   const players=[];
   for(const name of ['Ada','Ben','Cleo']){const p=await page(false,{width:390,height:844});players.push(p);await p.goto(join.href);await p.waitForURL('**/closer/student.html?code=*');await p.locator('#playerName').fill(name);await p.locator('#joinForm [type="submit"]').click();await p.getByText('Wartelobby',{exact:true}).waitFor();assert.equal(await p.locator('.app-nav,.studio-header,a[href]').count(),0);}
   await host.locator('.bluff-score').filter({hasText:'Cleo'}).waitFor();await shot(host,'lobby-desktop');await shot(players[0],'waiting-mobile');
+  // Remove a player with an unsuitable name: trash icon on hover, the removed tab returns to the join form.
+  {const x=await page(false,{width:390,height:844});await x.goto(join.href);await x.waitForURL('**/closer/student.html?code=*');await x.locator('#playerName').fill('Unpassend');await x.locator('#joinForm [type="submit"]').click();await x.getByText('Wartelobby',{exact:true}).waitFor();
+   const row=host.locator('.bluff-score').filter({hasText:'Unpassend'});await row.waitFor();assert.equal(await x.locator('.kick-player').count(),0,'Players never see the remove button');
+   assert.equal(await row.locator('.kick-player').evaluate(el=>getComputedStyle(el).opacity),'0');await row.hover();await row.locator('.kick-player').click();await row.waitFor({state:'detached'});
+   await x.getByText('Die Spielleitung hat dich aus dem Spiel entfernt. Du kannst mit einem anderen Namen wieder beitreten.',{exact:true}).waitFor();await x.locator('#joinForm').waitFor();await x.close();}
   await host.locator('[data-action="start"]').click();for(const p of players)await p.locator('#guessValue').waitFor();
   assert.equal(await players[0].locator('.closer-unit').innerText(),'Seiten');
   // Guesses: words are rejected, German decimals work, a guess can be changed until the reveal.

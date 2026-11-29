@@ -14,6 +14,10 @@ create table private.yesno_sessions(join_code text,phase text);
 create table private.rather_sessions(join_code text,phase text);
 create table private.same_sessions(join_code text,phase text);
 \ir ../supabase/closer.sql
+-- player_kick.sql also redefines the other games' join functions; their tables are not part of this fixture.
+set check_function_bodies=off;
+\ir ../supabase/player_kick.sql
+set check_function_bodies=on;
 
 do $$declare u uuid:=gen_random_uuid();other uuid:=gen_random_uuid();sid uuid;a uuid;b uuid;c uuid;d uuid;e uuid;
  j jsonb;st jsonb;code text;ids bigint[];game uuid;q bigint;q2 bigint;
@@ -138,3 +142,22 @@ begin
  assert has_function_privilege('anon','public.closer_guess(uuid,uuid,text,integer,text)','execute');
  raise notice 'PASS: closer catalogue, ownership, hidden answers, guesses, scoring with ties, rounds and ending';
 end;$$;
+
+-- Host removes a player; guesses vanish, the same tab may rejoin with another name.
+do $$declare u uuid:=gen_random_uuid();sid uuid;code text;a uuid;b uuid;c uuid;j jsonb;
+begin
+ insert into auth.users values(u);perform set_config('request.jwt.claim.sub',u::text,false);
+ j:=public.closer_create(1,null);sid:=(j->>'session_id')::uuid;code:=j->>'join_code';assert j->>'ok'='true',j::text;
+ a:=(public.closer_join(code,'Ada',repeat('a',64))->>'player_id')::uuid;
+ b:=(public.closer_join(code,'Unpassend',repeat('b',64))->>'player_id')::uuid;
+ c:=(public.closer_join(code,'Cleo',repeat('c',64))->>'player_id')::uuid;
+ assert public.closer_host_action(sid,0,'lobby','start')->>'ok'='true';
+ assert public.closer_guess(sid,b,repeat('b',64),0,'10')->>'ok'='true';
+ assert public.classroom_kick_player('closer',sid,b)->>'ok'='true';
+ assert not exists(select 1 from private.closer_guesses where player_id=b);
+ assert public.closer_player_state(sid,b,repeat('b',64))->>'error'='INVALID_PARTICIPANT_TOKEN';
+ assert public.closer_join(code,'Fremd',repeat('e',64))->>'error'='GAME_ALREADY_STARTED';
+ j:=public.closer_join(code,'Bernd',repeat('b',64));assert j->>'ok'='true',j::text;
+ assert public.closer_guess(sid,(j->>'player_id')::uuid,repeat('b',64),0,'12')->>'ok'='true';
+end;$$;
+select 'PASS: Näher dran removes players and lets the removed tab rejoin' as result;

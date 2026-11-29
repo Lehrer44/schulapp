@@ -14,6 +14,10 @@ create table private.yesno_sessions(join_code text,phase text);
 create table private.rather_sessions(join_code text,phase text);
 \ir ../supabase/same.sql
 \ir ../supabase/same_layout.sql
+-- player_kick.sql also redefines the other games' join functions; their tables are not part of this fixture.
+set check_function_bodies=off;
+\ir ../supabase/player_kick.sql
+set check_function_bodies=on;
 
 do $$declare u uuid:=gen_random_uuid();other uuid:=gen_random_uuid();sid uuid;sid2 uuid;ids bigint[];
  players uuid[];names text[]:=array['Ada','Ben','Cleo','Dora','Emil','Finn'];i integer;j jsonb;st jsonb;code text;quiz uuid;q bigint;
@@ -138,3 +142,21 @@ begin
  assert not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'same_%' and p.prosecdef);
 end;$$;
 select 'PASS: same catalogue, snapshots, ownership, teams, secrecy, reveal, immutable answers, 3/1/0, override, deadline, stale requests and permissions';
+
+-- Host removes a player; the same tab rejoins the running game in its former team.
+do $$declare u uuid:=gen_random_uuid();sid uuid;code text;p uuid[];j jsonb;i integer;
+begin
+ insert into auth.users values(u);perform set_config('request.jwt.claim.sub',u::text,false);
+ j:=public.same_create(1,null);sid:=(j->>'session_id')::uuid;code:=j->>'join_code';assert j->>'ok'='true',j::text;
+ for i in 1..4 loop p:=p||(public.same_join(code,'Kind'||i,repeat(i::text,64))->>'player_id')::uuid;end loop;
+ for i in 1..4 loop assert public.same_manage(sid,0,'lobby','assign',p[i],case when i<=2 then 1 else 2 end,null)->>'ok'='true';end loop;
+ assert public.same_host_action(sid,0,'lobby','start')->>'ok'='true';
+ assert public.same_answer(sid,p[2],repeat('2',64),0,'ROT')->>'ok'='true';
+ assert public.classroom_kick_player('same',sid,p[2])->>'ok'='true';
+ assert not exists(select 1 from private.same_answers where player_id=p[2]);
+ assert public.same_player_state(sid,p[2],repeat('2',64))->>'error'='INVALID_PARTICIPANT_TOKEN';
+ assert public.same_join(code,'Fremd',repeat('9',64))->>'error'='GAME_ALREADY_STARTED';
+ j:=public.same_join(code,'Neu',repeat('2',64));assert j->>'ok'='true',j::text;
+ assert (select team=1 from private.same_players where id=(j->>'player_id')::uuid);
+end;$$;
+select 'PASS: Dieselbe Antwort removes players; rejoin keeps the team' as result;

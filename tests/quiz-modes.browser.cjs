@@ -14,7 +14,9 @@ function rpc(name,args={}){
  if(name==='quiz_live_teacher_state')return {ok:true,session,leaderboard:ranks(),responses:rows().map(r=>({...r,answer:st.shown_ids.includes(r.id)||st.mode==='classic'&&st.revealed?r.answer:null}))};
  if(name==='quiz_live_start'){session.status='running';session.current_index=0;state().opened_at=new Date().toISOString();return {ok:true};}
  if(name==='classroom_join'){const person={id:'p'+(people.length+1),name:args.p_name};people.push(person);return {ok:true,session_id:session.id,participant_id:person.id,join_code:'ABCDE'};}
+ if(name==='classroom_kick_player'){assert.equal(args.p_kind,'quiz');people=people.filter(p=>p.id!==args.p_player_id);entries=entries.filter(r=>r.participant_id!==args.p_player_id);return {ok:true};}
  if(name==='quiz_live_student_state_secure'){
+  if(!people.some(p=>p.id===args.p_participant_id))return {ok:false,error:'INVALID_PARTICIPANT_TOKEN'};
   const q=structuredClone(session.quiz_snapshot.questions[session.current_index]||null),own=rows().find(r=>r.participant_id===args.p_participant_id)||null;
   if(q){delete q.text;if(!st.revealed){delete q.answers;delete q.correct;}}
   return {ok:true,status:session.status,title:quiz.title,current_index:session.current_index,question_count:3,question:q,question_state:st,play_mode:st.mode,round_open:!!st.opened_at,locked:!!st.locked,revealed:!!st.revealed,own_response:own,elapsed_ms:own?Date.parse(own.submitted_at)-Date.parse(st.opened_at):null,leaderboard:ranks().map(r=>({name:r.participant.name,score:r.score,answered:r.answered}))};
@@ -46,6 +48,11 @@ const server=http.createServer((req,res)=>{const name=decodeURIComponent(new URL
  assert.equal(await teacher.locator('dialog#liveModeDialog').count(),0);assert.equal(session.quiz_snapshot.defaultMode,undefined);assert(!(await teacher.locator('#app').innerText()).includes('Buzzer: Wie viel'));assert.equal(session.status,'lobby');
  const players=[];
  for(const name of ['Ada','Ben']){const page=await context.newPage();await page.setViewportSize({width:390,height:844});await page.goto(base+'/apps/quiz-studio/student.html?code=ABCDE');await page.locator('#studentName').fill(name);await page.locator('#joinForm button').click();await page.locator('.waiting').waitFor();assert.equal(await page.locator('#buzzButton').count(),0);players.push(page);}
+ // Remove a participant with an unsuitable name: trash icon on hover; the removed tab gets the join form back.
+ {const x=await context.newPage();await x.setViewportSize({width:390,height:844});await x.goto(base+'/apps/quiz-studio/student.html?code=ABCDE');await x.locator('#studentName').fill('Unpassend');await x.locator('#joinForm button').click();await x.locator('.waiting').waitFor();
+  const row=teacher.locator('.rank-item').filter({hasText:'Unpassend'});await row.waitFor();assert.equal(await teacher.locator('.ranking-list').getByText('Antwort da').count(),0);
+  assert.equal(await row.locator('.kick-player').evaluate(el=>getComputedStyle(el).opacity),'0');await row.hover();await row.locator('.kick-player').click();await row.waitFor({state:'detached'});
+  await x.getByText('Die Lehrkraft hat dich aus dem Quiz entfernt. Du kannst mit einem anderen Namen wieder beitreten.',{exact:true}).waitFor();assert.equal(await x.locator('#joinCode').inputValue(),'ABCDE');assert.equal(people.length,2);await x.close();}
  const [a,b]=players;
  await teacher.locator('[data-action="start"]').click();await a.waitForFunction(()=>document.querySelector('#buzzButton')&&!document.querySelector('#buzzButton').disabled);await a.locator('#buzzButton').click();await b.waitForFunction(()=>document.querySelector('#buzzButton')&&!document.querySelector('#buzzButton').disabled);await b.locator('#buzzButton').click();
  await teacher.waitForFunction(()=>document.querySelectorAll('.race-entry').length===2);assert.deepEqual(await teacher.locator('.race-entry strong').allTextContents(),['Ada','Ben']);assert(await a.locator('#buzzButton').isDisabled());assert.equal(await teacher.locator('#roundMode,.round-tools,[data-action="open-round"]').count(),0);

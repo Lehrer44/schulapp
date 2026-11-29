@@ -1,6 +1,10 @@
 -- Run only after yesno-db.sql in the dedicated isolated test database.
 \set ON_ERROR_STOP on
 \ir ../supabase/yesno_flow.sql
+-- player_kick.sql also redefines the other games' join functions; their tables are not part of this fixture.
+set check_function_bodies=off;
+\ir ../supabase/player_kick.sql
+set check_function_bodies=on;
 do $$declare u uuid:=gen_random_uuid();other uuid:=gen_random_uuid();sid uuid;sid2 uuid;code text;a uuid;b uuid;c uuid;j jsonb;st jsonb;rev bigint;
 begin
  insert into auth.users values(u),(other);perform set_config('request.jwt.claim.sub',u::text,false);
@@ -74,3 +78,26 @@ begin
  assert not has_table_privilege('anon','private.yesno_answers','SELECT');
 end;$$;
 select 'PASS: manual evaluation, deadlines, answer privacy/reveal, ownership, zero votes and separate final ranking';
+
+-- Host removes a player; the expected answer count follows, the same tab may rejoin with another name.
+do $$declare u uuid:=gen_random_uuid();sid uuid;code text;a uuid;b uuid;c uuid;j jsonb;
+begin
+ insert into auth.users values(u);perform set_config('request.jwt.claim.sub',u::text,false);
+ j:=public.yesno_create(gen_random_uuid(),null,1,30,3,1,null);sid:=(j->>'session_id')::uuid;code:=j->>'join_code';assert j->>'ok'='true',j::text;
+ a:=(public.yesno_join(code,'Ada',repeat('a',64))->>'player_id')::uuid;
+ b:=(public.yesno_join(code,'Unpassend',repeat('b',64))->>'player_id')::uuid;
+ c:=(public.yesno_join(code,'Cleo',repeat('c',64))->>'player_id')::uuid;
+ perform public.yesno_ready(sid,a,repeat('a',64),true);perform public.yesno_ready(sid,b,repeat('b',64),true);perform public.yesno_ready(sid,c,repeat('c',64),true);
+ assert public.yesno_host_action(sid,0,'lobby','start')->>'ok'='true';
+ assert (select player_count=3 from private.yesno_sessions where id=sid);
+ assert public.yesno_submit(sid,b,repeat('b',64),0,true,1)->>'ok'='true';
+ assert public.classroom_kick_player('yesno',sid,b)->>'ok'='true';
+ assert (select player_count=2 from private.yesno_sessions where id=sid);
+ assert not exists(select 1 from private.yesno_answers where player_id=b);
+ assert public.yesno_player_state(sid,b,repeat('b',64))->>'error'='INVALID_PARTICIPANT_TOKEN';
+ assert public.yesno_join(code,'Fremd',repeat('e',64))->>'error'='GAME_ALREADY_STARTED';
+ j:=public.yesno_join(code,'Bernd',repeat('b',64));assert j->>'ok'='true',j::text;
+ assert (select player_count=3 from private.yesno_sessions where id=sid);
+ assert public.yesno_submit(sid,(j->>'player_id')::uuid,repeat('b',64),0,false,1)->>'ok'='true';
+end;$$;
+select 'PASS: Ja oder Nein removes players and lets the removed tab rejoin' as result;
