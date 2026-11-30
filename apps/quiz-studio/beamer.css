@@ -1,0 +1,84 @@
+/* Quiz Studio · optional projector window (live.html?view=beamer) and the compact teacher controls.
+   The projector content lives in a size container, so all sizes use container units (cqw/cqh):
+   the preview on the laptop is an exact miniature of what the projector shows. */
+
+/* Projector window: content only, no navigation, no controls. */
+body[data-quiz-beamer]{overflow:hidden;background:#fff}
+body[data-quiz-beamer] .app-nav{display:none}
+body[data-quiz-beamer] .wrap{max-width:none;margin:0;padding:0}
+body[data-quiz-beamer] #saveStatus{position:fixed;left:0;right:0;bottom:0;margin:0;padding:6px;font-size:14px;background:#fff}
+body[data-quiz-beamer] #saveStatus:not([data-state="error"]){display:none}
+.beamer-stage{container-type:size;overflow:hidden;box-sizing:border-box;background:#fff}
+.beamer-window{width:100vw;height:100vh;height:100dvh}
+.beamer-screen{box-sizing:border-box;width:100%;height:100%;padding:2.4cqw 2.8cqw;display:grid;gap:2cqw;overflow:hidden;color:var(--flat-green)}
+.beamer-hint{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);margin:0;padding:8px 16px;border-radius:999px;background:rgba(50,154,119,.94);color:#fff;font-size:15px;pointer-events:none;white-space:nowrap}
+.beamer-hint[hidden],body[data-beamer-hint-done] .beamer-hint{display:none}
+
+/* Question */
+.beamer-question{grid-template-columns:minmax(0,1fr) 24cqw}
+.beamer-main{display:flex;flex-direction:column;gap:1.8cqh;min-width:0;min-height:0;overflow:hidden}
+.beamer-top{display:flex;justify-content:space-between;align-items:center;gap:2cqw;font-size:1.6cqw;font-weight:700}
+.beamer-timer{min-width:6cqw;font-size:3.6cqw;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
+.beamer-timer.expired{color:#be123c}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .beamer-question-text{margin:0;font-size:3.6cqw;line-height:1.2;color:var(--flat-green)}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .answers-board{gap:1.2cqw}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .answer-board{min-height:0;gap:1.4cqw;padding:1.5cqw 1.8cqw;font-size:2.3cqw}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .answer-name{font-size:1.4cqw}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .correct-note{margin:0;padding:1.2cqw 1.6cqw;font-size:2.3cqw}
+.beamer-media{display:flex;justify-content:center;min-height:0}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .media{max-width:100%;max-height:38cqh;margin:0 auto}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .media-audio{width:50cqw;height:5cqh}
+.beamer-media-placeholder{align-self:center;padding:2cqh 4cqw;border:.25cqw dashed var(--flat-green);border-radius:1cqw;font-size:2cqw}
+.beamer-race{margin:0;font-size:2.6cqw}
+.beamer-race.is-active strong{font-size:3.4cqw}
+.beamer-count{margin:auto 0 0;font-size:1.5cqw}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .responses{gap:.8cqh;margin:0}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .response-row{gap:1cqw;padding:.9cqh 1.2cqw;font-size:1.5cqw}
+
+/* Ranking beside the question and as the final result */
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .beamer-side{min-height:0;margin:0;padding:1.6cqw;overflow:hidden}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .ranking-panel h2{margin:0 0 1.4cqh;font-size:2cqw}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .ranking-list{gap:.9cqh}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .rank-item{grid-template-columns:2.6cqw minmax(0,1fr) auto;gap:.8cqw;padding:1cqh 1cqw;font-size:1.6cqw}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .rank-num{width:2.4cqw;height:2.4cqw;font-size:1.1cqw}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .board-status{padding:1cqh 1cqw;font-size:1.5cqw}
+.beamer-more{margin:1cqh 0 0;font-size:1.3cqw;color:var(--flat-rank)}
+.beamer-final{grid-template-rows:auto minmax(0,1fr);justify-items:center}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .beamer-final-ranking{width:min(70cqw,100%);min-height:0;margin:0;padding:2cqw;overflow:hidden}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .beamer-final-ranking .rank-item{grid-template-columns:3.6cqw minmax(0,1fr) auto;padding:1.4cqh 1.6cqw;font-size:2.2cqw}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .beamer-final-ranking .rank-num{width:3.2cqw;height:3.2cqw;font-size:1.5cqw}
+.beamer-wait-screen{place-items:center}
+
+/* Lobby: QR code and code on the left, everyone who joined on the right */
+.beamer-lobby{grid-template-columns:auto minmax(0,1fr);align-items:center}
+.beamer-join{display:flex;flex-direction:column;align-items:center;gap:1cqh;text-align:center}
+.beamer-title{margin:0 0 1cqh;font-size:3cqw;line-height:1.15;color:var(--flat-green)}
+.beamer-qr{padding:1.2cqh;border:.3cqw solid var(--flat-green);border-radius:1.2cqw;background:#fff;line-height:0}
+.beamer-qr :is(canvas,img){width:40cqh;height:40cqh}
+.beamer-url{margin:0;font-size:1.5cqw}
+.beamer-code-label{margin:1cqh 0 0;font-size:1.6cqw;font-weight:700}
+.beamer-code{font-size:8cqw;line-height:1;font-weight:700;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.beamer-players{align-self:stretch;display:flex;flex-direction:column;min-height:0;padding:2cqw;border:.3cqw solid var(--flat-green);border-radius:1.6cqw;overflow:hidden}
+.beamer-players h2{margin:0 0 2cqh;font-size:2.6cqw;color:var(--flat-green)}
+.beamer-names{display:flex;flex-wrap:wrap;align-content:flex-start;gap:1cqw;overflow:hidden}
+.beamer-name{padding:.8cqh 1.4cqw;border-radius:999px;background:var(--flat-green);color:#fff;font-size:1.9cqw;font-weight:700;overflow-wrap:anywhere}
+.beamer-wait{margin:0;font-size:1.8cqw}
+
+/* Compact teacher controls while the projector window is open */
+.layout.presenter-layout{grid-template-columns:minmax(0,1fr) minmax(300px,420px)}
+@media(max-width:900px){.layout.presenter-layout{grid-template-columns:minmax(0,1fr)}}
+.beamer-preview{position:relative;overflow:hidden;border:2px solid var(--flat-green);border-radius:12px;background:#fff}
+.beamer-preview .beamer-stage{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .presenter-preview-panel h2{margin:0 0 10px}
+.presenter-question{margin:0 0 12px;max-height:6.8em;overflow:auto;font-size:1.05rem;line-height:1.35;overflow-wrap:anywhere}
+.presenter-media{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.presenter-note{margin:10px 0 0;font-size:.9rem;color:var(--flat-green)}
+body[data-studio="quiz"][data-dashboard-view="live"] #app button.lobby-action.presenter-start{min-height:140px}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .presenter-feedback h2{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.presenter-count{font-size:.9rem;font-variant-numeric:tabular-nums}
+.presenter-people{display:flex;flex-wrap:wrap;gap:8px}
+.presenter-person{padding:6px 12px;border:2px solid var(--flat-green);border-radius:999px;color:var(--flat-green);font-size:.92rem;font-weight:700;overflow-wrap:anywhere}
+.presenter-person.answered{background:var(--flat-green);color:#fff}
+body[data-studio="quiz"][data-dashboard-view="live"] #app button.beamer-toggle.is-on:not(.icon-button):not(.lobby-action){background:var(--flat-green);color:var(--flat-white)}
+/* A projector window needs a laptop or desktop; on phones the header keeps its former buttons. */
+@media(max-width:700px){body[data-studio="quiz"][data-dashboard-view="live"] #app button.beamer-toggle:not(.is-on){display:none}}

@@ -80,6 +80,7 @@ jobs:
           node tests/layout.browser.cjs
           node tests/browser.test.cjs
           node tests/quiz-modes.browser.cjs
+          node tests/beamer.browser.cjs
           node tests/pin.browser.cjs
       - name: Testansichten aufbewahren
         if: always()
@@ -106,6 +107,7 @@ jobs:
             test-results/editor-*.png
             test-results/live-*.png
             test-results/modes-*.png
+            test-results/beamer-*.png
           if-no-files-found: ignore
 
 
