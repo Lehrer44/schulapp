@@ -15,6 +15,7 @@ create table public.quiz_live_sessions(join_code text,status text);
 \ir ../supabase/bluff_reveal.sql
 \ir ../supabase/bluff_uppercase.sql
 \ir ../supabase/bluff_voting.sql
+\ir ../supabase/bluff_shuffle.sql
 \ir ../supabase/player_kick.sql
 
 create table private.bluff_test_fixture(sid uuid,a uuid,b uuid,c uuid,owner_id uuid);
@@ -265,3 +266,32 @@ begin
  assert public.bluff_join(code,'Cleo2',repeat('c',64))->>'error'='SESSION_NOT_FOUND';
 end;$$;
 select 'PASS: remove players in lobby, game and vote; rejoin only for the removed tab' as result;
+
+-- Every option, the real answer included, lands on every position: 3 bluffs + truth over 400 rounds.
+do $$
+declare owner_id uuid:=gen_random_uuid();j jsonb;sid uuid;a uuid;b uuid;c uuid;st jsonb;i integer;k integer;truth_pos integer;hits integer[]:=array[0,0,0,0];
+begin
+ insert into auth.users(id) values(owner_id);perform set_config('request.jwt.claim.sub',owner_id::text,false);
+ for i in 1..400 loop
+  j:=public.bluff_create(1,null);sid:=(j->>'session_id')::uuid;
+  a:=(public.bluff_join(j->>'join_code','Ada',repeat('a',64))->>'player_id')::uuid;
+  b:=(public.bluff_join(j->>'join_code','Ben',repeat('b',64))->>'player_id')::uuid;
+  c:=(public.bluff_join(j->>'join_code','Cleo',repeat('c',64))->>'player_id')::uuid;
+  assert public.bluff_host_action(sid,0,'lobby','start')->>'ok'='true';
+  perform public.bluff_submit(sid,a,repeat('a',64),0,'Erster Bluff');
+  perform public.bluff_submit(sid,b,repeat('b',64),0,'Zweiter Bluff');
+  perform public.bluff_submit(sid,c,repeat('c',64),0,'Dritter Bluff');
+  assert public.bluff_host_action(sid,0,'bluff','show_answers')->>'ok'='true';
+  assert (select array_agg(position order by position)=array[0,1,2,3] from private.bluff_options where session_id=sid and round_index=0);
+  assert (select count(*)=1 from private.bluff_options where session_id=sid and round_index=0 and is_truth);
+  assert (select bool_and(cardinality(author_ids)=1) from private.bluff_options where session_id=sid and round_index=0 and not is_truth);
+  -- Players receive the options in stored order; find the truth in what they actually see.
+  st:=public.bluff_player_state(sid,a,repeat('a',64));
+  select position into truth_pos from private.bluff_options where session_id=sid and round_index=0 and is_truth;
+  assert (st->'options'->truth_pos->>'id')::uuid=(select id from private.bluff_options where session_id=sid and round_index=0 and is_truth);
+  hits[truth_pos+1]:=hits[truth_pos+1]+1;
+ end loop;
+ -- Expected 100 per position; 50 is far outside chance (p < 1e-7) and catches "always first".
+ for k in 1..4 loop assert hits[k] between 50 and 150,'truth position distribution '||hits::text;end loop;
+end;$$;
+select 'PASS: real answer and bluffs are shuffled in every round' as result;
