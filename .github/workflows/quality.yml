@@ -42,8 +42,10 @@ jobs:
           psql -f tests/quiz-modes-db.sql
           node tests/quiz-modes-concurrency.cjs
           psql -v ON_ERROR_STOP=1 -f supabase/quiz_pin.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/quiz_teacher_answers.sql
           psql -v ON_ERROR_STOP=1 -f tests/pin-db.sql
           psql -v ON_ERROR_STOP=1 -f tests/player-kick-quiz-db.sql
+          psql -v ON_ERROR_STOP=1 -f tests/quiz-teacher-answers-db.sql
           createdb bluff_tests
           PGDATABASE=bluff_tests psql -v ON_ERROR_STOP=1 -f tests/bluff-db.sql
           PGDATABASE=bluff_tests psql -v ON_ERROR_STOP=1 -f tests/external-links-db.sql
