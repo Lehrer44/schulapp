@@ -71,7 +71,7 @@ h2{font-size:1.15rem;margin:0 0 12px;letter-spacing:-.02em}
 <link rel="stylesheet" href="../../shared/live-sidebar.css">
 <link rel="stylesheet" href="theme.css?v=design-1">
 <link rel="stylesheet" href="flat.css?v=kick-1">
-<link rel="stylesheet" href="beamer.css?v=1">
+<link rel="stylesheet" href="beamer.css?v=2">
 </head>
 <body data-studio="quiz" data-dashboard-view="live">
 <nav class="app-nav" aria-label="Bereichsnavigation"><a href="../../index.html">← SchulApp</a><span aria-hidden="true">/</span><a href="index.html">Quiz Studio</a></nav>
@@ -95,7 +95,7 @@ let user=null,session=null,participants=[],responses=[],serverLeaderboard=[],las
 // Optional projector mode: ?view=beamer is a display-only window; the teacher window turns into compact controls
 // while a projector window reports itself over a BroadcastChannel. Without it nothing changes.
 const BEAMER=params.get('view')==='beamer';
-let beamerChannel=null,beamerSeen=0,beamerSize={w:1280,h:720},beamerWindow=null,presenterRendered=false,beamerMedia=null,previewObserver=null;
+let beamerChannel=null,beamerOpen=false,beamerWindow=null,beamerMedia=null;
 if(BEAMER)document.body.dataset.quizBeamer='';
 const esc=function(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});};
 const errText=function(e){return e&&e.message?e.message:String(e||'Unbekannter Fehler');};
@@ -202,55 +202,84 @@ function answerRowsMarkup(q,idx,st){
    return '<div class="response-row '+(ok?'correct':'wrong')+'"><span class="response-name">'+esc(person?person.name:'Teilnehmende Person')+'</span><span class="response-answer">'+esc(responseText(q,r.answer))+'</span><span class="response-points">'+(ok?'+'+(Number(r.awarded_points)||0):'0')+' P</span></div>';
  }).join(''):'';
 }
-function presenterOn(){return !BEAMER&&Date.now()<beamerSeen+5000;}
+// Presenter mode is on from the moment the projector window reports itself until it reports closing (or the
+// teacher closes it). No heartbeat timeouts: browsers slow down timers in background windows.
+function presenterOn(){return !BEAMER&&beamerOpen;}
 function points(v){return (Math.round((Number(v)||0)*100)/100).toLocaleString('de-DE');}
-function joinShortUrl(){const u=new URL(joinUrl());return u.host+u.pathname.replace(/\/join\.html$/,'/join.html');}
+function joinShortUrl(){const u=new URL(joinUrl());return u.host+u.pathname;}
+function personName(id){return participants.find(p=>p.id===id)?.name||'Teilnehmende Person';}
+// Full ranking on the projector: every player, in up to three columns; the font shrinks to fit.
 function beamerRanking(final){
- const rows=serverLeaderboard,limit=final?12:10,shown=rows.slice(0,limit);
+ const rows=serverLeaderboard;
  if(!rows.length)return '<div class="board-status">Noch niemand beigetreten.</div>';
- return '<div class="ranking-list">'+shown.map((r,i)=>'<div class="rank-item '+(!final&&r.answered?'answered':'')+'"><span class="rank-num">'+(final?1+rows.filter(o=>Number(o.score)>Number(r.score)).length:i+1)+'</span><span class="rank-name">'+esc(r.participant.name)+'</span><span class="rank-score">'+points(r.score)+' P</span></div>').join('')+'</div>'+(rows.length>limit?'<p class="beamer-more">+ '+(rows.length-limit)+' weitere</p>':'');
+ const cols=rows.length>(final?24:28)?3:rows.length>(final?10:14)?2:1;
+ return '<div class="ranking-list beamer-ranking" style="--cols:'+cols+';--rows:'+Math.ceil(rows.length/cols)+'">'+rows.map((r,i)=>'<div class="rank-item '+(!final&&r.answered?'answered':'')+'"><span class="rank-num">'+(final?1+rows.filter(o=>Number(o.score)>Number(r.score)).length:i+1)+'</span><span class="rank-name">'+esc(r.participant.name)+'</span><span class="rank-score">'+points(r.score)+' P</span></div>').join('')+'</div>';
 }
+function rankingColumns(final){const n=serverLeaderboard.length;return n>(final?24:28)?3:n>(final?10:14)?2:1;}
 // Buzzer and quick answer on the projector: who is called, never the answer text before it is judged.
 function beamerRace(st){
  const rows=responses.filter(r=>r.question_index===session.current_index),active=rows.find(r=>r.id===st.active_response_id);
- if(st.revealed){const winner=participants.find(p=>p.id===st.winner_id);return '<p class="beamer-race">'+(winner?'<strong>'+esc(winner.name)+'</strong> hat richtig geantwortet.':'Runde abgeschlossen.')+'</p>';}
+ if(st.revealed)return '<p class="beamer-race">'+(st.winner_id?'<strong>'+esc(personName(st.winner_id))+'</strong> hat richtig geantwortet.':'Runde abgeschlossen.')+'</p>';
  if(!active)return '<p class="beamer-race">'+(st.mode==='buzzer'?'Wer buzzert zuerst?':'Wer antwortet zuerst?')+'</p>';
- const person=participants.find(p=>p.id===active.participant_id);
- return '<p class="beamer-race is-active"><strong>'+esc(person?.name||'Teilnehmende Person')+'</strong> ist dran</p>';
+ return '<p class="beamer-race is-active"><strong>'+esc(personName(active.participant_id))+'</strong> ist dran</p>';
 }
-// Projector content: the same data the teacher board shows today, without any controls.
-function beamerMarkup(preview){
+// Projector content: what the teacher board shows today, without any controls.
+function beamerMarkup(){
  const st=qstate(),q=activeQuestion(),idx=session.current_index,count=session.quiz_snapshot?.questions?.length||0;
  if(session.status==='lobby'){
   const names=serverLeaderboard.map(r=>'<span class="beamer-name">'+esc(r.participant.name)+'</span>').join('');
-  return '<div class="beamer-screen beamer-lobby"><section class="beamer-join"><h1 class="beamer-title">'+esc(session.quiz_title||'Quiz')+'</h1><div class="beamer-qr" data-beamer-qr></div><p class="beamer-url">'+esc(joinShortUrl())+'</p><p class="beamer-code-label">Code</p><div class="beamer-code">'+esc(session.join_code)+'</div></section><section class="beamer-players"><h2>'+serverLeaderboard.length+' dabei</h2><div class="beamer-names">'+(names||'<p class="beamer-wait">Wartet auf die ersten Namen …</p>')+'</div></section></div>';
+  return '<div class="beamer-screen beamer-lobby"><section class="beamer-join" data-fit><h1 class="beamer-title">'+esc(session.quiz_title||'Quiz')+'</h1><div class="beamer-qr" data-beamer-qr></div><p class="beamer-url">'+esc(joinShortUrl())+'</p><p class="beamer-code-label">Code</p><div class="beamer-code">'+esc(session.join_code)+'</div></section><section class="beamer-players" data-fit><h2>'+serverLeaderboard.length+' dabei</h2><div class="beamer-names">'+(names||'<p class="beamer-wait">Wartet auf die ersten Namen …</p>')+'</div></section></div>';
  }
- if(session.status==='ended'||idx>=count)return '<div class="beamer-screen beamer-final"><h1 class="beamer-title">'+esc(session.quiz_title||'Quiz')+'</h1><section class="panel ranking-panel beamer-final-ranking"><h2>Endstand</h2>'+beamerRanking(true)+'</section></div>';
+ if(session.status==='ended'||idx>=count)return '<div class="beamer-screen beamer-final"><h1 class="beamer-title">'+esc(session.quiz_title||'Quiz')+'</h1><section class="panel ranking-panel beamer-final-ranking" data-fit><h2>Endstand</h2>'+beamerRanking(true)+'</section></div>';
  if(!q)return '<div class="beamer-screen beamer-wait-screen"><p class="beamer-race">Gleich geht es los …</p></div>';
  const answered=responses.filter(r=>r.question_index===idx).length,classic=!st.mode||st.mode==='classic',rows=answerRowsMarkup(q,idx,st);
- const mediaKind=q.type!=='pin'&&q.media&&q.media.data?q.media.type:'';
- const media=!mediaKind?'':preview&&mediaKind!=='image'?'<div class="beamer-media-placeholder">'+(mediaKind==='video'?'Video':'Audio')+'</div>':preview?displayMedia(q.media):'<div class="beamer-media" data-beamer-media="'+idx+'"></div>';
- return '<div class="beamer-screen beamer-question"><section class="beamer-main"><div class="beamer-top"><span>Frage '+(idx+1)+' von '+count+'</span><span class="beamer-timer" data-timer-display aria-hidden="true"></span><span>'+esc(Number(q.points)||0)+' P</span></div><div class="question-text beamer-question-text">'+QuizRichText.render(q)+'</div>'+media+questionBody(q,idx,st)+(classic?'':beamerRace(st))+'<p class="beamer-count">'+answered+' von '+participants.length+' haben geantwortet</p>'+(st.revealed&&classic&&!['single','pin'].includes(q.type)&&rows?'<div class="responses">'+rows+'</div>':'')+'</section><aside class="panel ranking-panel beamer-side"><h2>Rangliste</h2>'+beamerRanking(false)+'</aside></div>';
+ const media=q.type!=='pin'&&q.media&&q.media.data?'<div class="beamer-media" data-beamer-media="'+idx+'"></div>':'';
+ return '<div class="beamer-screen beamer-question'+(rankingColumns(false)>1?' beamer-wide-ranking':'')+'"><section class="beamer-main" data-fit><div class="beamer-top"><span>Frage '+(idx+1)+' von '+count+'</span><span class="beamer-timer" data-timer-display aria-hidden="true"></span><span>'+esc(Number(q.points)||0)+' P</span></div><div class="question-text beamer-question-text">'+QuizRichText.render(q)+'</div>'+media+questionBody(q,idx,st)+(classic?'':beamerRace(st))+'<p class="beamer-count">'+answered+' von '+participants.length+' haben geantwortet</p>'+(st.revealed&&classic&&!['single','pin'].includes(q.type)&&rows?'<div class="responses">'+rows+'</div>':'')+'</section><aside class="panel ranking-panel beamer-side" data-fit><h2>Rangliste</h2>'+beamerRanking(false)+'</aside></div>';
 }
-function mountBeamerExtras(root,preview){
- const q=activeQuestion(),st=qstate(),pin=root.querySelector('[data-quiz-pin]');
- if(q?.type==='pin'&&pin)QuizPin.mount(pin,q,{showTarget:!!st.revealed});
- root.querySelectorAll('[data-beamer-qr]').forEach(el=>{try{if(typeof window.QRCode!=='function')return;new QRCode(el,{text:joinUrl(),width:preview?180:360,height:preview?180:360,colorDark:'#329a77',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});el.removeAttribute('title');}catch(e){}});
+// Shrinks the text of each projector area until it fits the window: nothing is cut off, nothing scrolls.
+function fitBeamer(){
+ app.querySelectorAll('[data-fit]').forEach(el=>{
+  let fit=1;el.style.setProperty('--fit','1');
+  while(fit>0.35&&(el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1)){fit-=0.05;el.style.setProperty('--fit',fit.toFixed(2));}
+ });
 }
 function renderBeamerWindow(){
  document.title='Beamer · '+(session.quiz_title||'Quiz')+' · Quiz Studio';
- const fullscreen=!!document.fullscreenElement;
- app.innerHTML='<div class="beamer-stage beamer-window">'+beamerMarkup(false)+'</div>'+(fullscreen?'':'<p class="beamer-hint" data-beamer-hint>Einmal in dieses Fenster klicken für Vollbild (oder F11)</p>');
+ app.innerHTML='<div class="beamer-stage beamer-window">'+beamerMarkup()+'</div>'+(document.fullscreenElement||document.body.hasAttribute('data-beamer-hint-done')?'':'<p class="beamer-hint" data-beamer-hint>Einmal in dieses Fenster klicken für Vollbild (oder F11)</p>');
  // Keep a playing video or audio element across re-renders of the same question.
  const slot=app.querySelector('[data-beamer-media]');
  if(slot){const key=session.id+':'+slot.dataset.beamerMedia;if(beamerMedia&&beamerMedia.key===key)slot.replaceWith(beamerMedia.node);else{slot.innerHTML=displayMedia(activeQuestion().media);beamerMedia={key,node:slot};}}else beamerMedia=null;
- mountBeamerExtras(app,false);updateTimer();
+ const q=activeQuestion(),pin=app.querySelector('[data-quiz-pin]');
+ if(q?.type==='pin'&&pin)QuizPin.mount(pin,q,{showTarget:!!qstate().revealed});
+ app.querySelectorAll('[data-beamer-qr]').forEach(el=>{try{if(typeof window.QRCode!=='function')return;new QRCode(el,{text:joinUrl(),width:360,height:360,colorDark:'#329a77',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});el.removeAttribute('title');}catch(e){}});
+ updateTimer();fitBeamer();
+ app.querySelectorAll('.beamer-stage img').forEach(img=>{if(!img.complete)img.addEventListener('load',fitBeamer,{once:true});});
 }
-function feedbackMarkup(q,idx,st){
- const rows=serverLeaderboard,answered=rows.filter(r=>r.answered).length,classic=!st.mode||st.mode==='classic',evaluated=answerRowsMarkup(q,idx,st);
- return '<section class="panel presenter-feedback" aria-label="Rückmeldungen"><h2>Rückmeldungen <span class="presenter-count">'+answered+' von '+rows.length+'</span></h2>'+(st.revealed&&classic?(evaluated?'<div class="responses">'+evaluated+'</div>':'<div class="board-status">Keine Antworten eingegangen.</div>'):'<div class="presenter-people">'+(rows.map(r=>'<span class="presenter-person'+(r.answered?' answered':'')+'">'+esc(r.participant.name)+(r.answered?'<span class="visually-hidden"> · hat geantwortet</span>':'')+'</span>').join('')||'<div class="board-status">Noch niemand beigetreten.</div>')+'</div>')+'</section>';
+// Laptop view of the answers: every option with the names of those who chose it, as answers arrive.
+// Only this compact control view shows them before the reveal; the projector never does.
+function chosen(q,o,answer){
+ if(q.type==='single')return answer===o.id;
+ if(q.type==='multiple')return Array.isArray(answer)&&answer.includes(o.id);
+ if(q.type==='truefalse')return answer===(o.id==='true');
+ return false;
 }
-// Compact teacher controls while the projector window is open: buttons, timer, feedback, ranking and a live preview.
+function presenterAnswers(q,idx,st){
+ const rows=responses.filter(r=>r.question_index===idx),revealed=!!st.revealed,classic=!st.mode||st.mode==='classic';
+ const nameTag=r=>'<span class="presenter-name'+(revealed&&r.is_correct!==null&&r.is_correct!==undefined?(r.is_correct?' correct':' wrong'):'')+'">'+esc(personName(r.participant_id))+'</span>';
+ let html='';
+ if(['single','multiple','truefalse'].includes(q.type)){
+  html='<div class="presenter-options">'+choices(q).map(o=>{
+   const names=classic?rows.filter(r=>chosen(q,o,r.answer)).map(nameTag).join(''):'';
+   return '<div class="presenter-option'+(o.correct?' is-correct':'')+'" data-option-id="'+esc(o.id)+'"><span class="presenter-option-label">'+esc(o.text)+(o.correct?'<span class="presenter-solution" title="Richtige Antwort"> ✓</span>':'')+'</span><span class="presenter-names">'+names+'</span></div>';
+  }).join('')+'</div>';
+ }else if(classic&&rows.length&&['shortanswer','ranking','pin'].includes(q.type)){
+  html='<div class="presenter-options">'+rows.map(r=>'<div class="presenter-option"><span class="presenter-option-label">'+esc(responseText(q,r.answer))+'</span><span class="presenter-names">'+nameTag(r)+'</span></div>').join('')+'</div>';
+ }
+ if(q.type==='shortanswer')html+='<p class="presenter-accepted">Akzeptiert: '+esc((q.answers||[]).join(' · '))+'</p>';
+ if(q.type==='ranking'&&!classic)html='<div class="presenter-options">'+choices(q).map((o,i)=>'<div class="presenter-option"><span class="presenter-option-label">'+(i+1)+'. '+esc(o.text)+'</span></div>').join('')+'</div>';
+ return html+'<p class="presenter-count">'+rows.length+' von '+participants.length+' haben geantwortet</p>';
+}
+// Compact teacher controls while the projector window is open: buttons, timer, answers with names, ranking.
 function renderPresenter(){
  const st=qstate(),q=activeQuestion(),idx=session.current_index,count=session.quiz_snapshot.questions.length;
  let main='';
@@ -259,30 +288,23 @@ function renderPresenter(){
  else if(!q)main='<div class="panel"><div class="board-status">Frage wird geladen …</div></div>';
  else{
   const media=q.type!=='pin'&&q.media&&q.media.data&&['audio','video'].includes(q.media.type)?'<div class="presenter-media" role="group" aria-label="'+(q.media.type==='video'?'Video':'Audio')+' auf der Leinwand"><button class="secondary" data-action="media-play">▶ Abspielen</button><button class="secondary" data-action="media-pause">❚❚ Pause</button></div>':'';
-  main='<div class="panel question-panel presenter-controls">'+questionToolbar(q,idx,count,st)+'<div class="presenter-question">'+QuizRichText.render(q)+'</div>'+media+(st.mode&&st.mode!=='classic'?raceMarkup(st):'')+'</div>'+feedbackMarkup(q,idx,st);
+  main='<div class="panel question-panel presenter-controls">'+questionToolbar(q,idx,count,st)+'<div class="presenter-question">'+QuizRichText.render(q)+'</div>'+media+(st.mode&&st.mode!=='classic'?raceMarkup(st):'')+presenterAnswers(q,idx,st)+'</div>';
  }
- const preview='<section class="panel presenter-preview-panel" aria-label="Vorschau der Leinwand"><h2>Auf der Leinwand</h2><div class="beamer-preview" aria-hidden="true"><div class="beamer-stage" style="width:'+beamerSize.w+'px;height:'+beamerSize.h+'px">'+beamerMarkup(true)+'</div></div></section>';
- app.innerHTML=header()+(actionError?'<p class="notice" role="alert">'+esc(actionError)+'</p>':'')+'<div class="layout presenter-layout"><div class="main-col">'+main+'</div><aside class="side-col live-sidebar" tabindex="0" aria-label="Vorschau, Punktestand und Spielstatus">'+preview+(st.mode&&st.mode!=='classic'&&session.status==='running'?raceQueue(st):'')+'<div class="panel ranking-panel"><div class="ranking-heading"><div><h2>Rangliste</h2></div>'+lockButton()+'</div><div id="leaderboard">'+leaderboardMarkup()+'</div></div></aside></div>';
- const box=app.querySelector('.beamer-preview');mountBeamerExtras(box,true);scalePreview();
- if(previewObserver)previewObserver.disconnect();if(window.ResizeObserver){previewObserver=new ResizeObserver(scalePreview);previewObserver.observe(box);}
+ app.innerHTML=header()+(actionError?'<p class="notice" role="alert">'+esc(actionError)+'</p>':'')+'<div class="layout presenter-layout"><div class="main-col">'+main+'</div><aside class="side-col live-sidebar" tabindex="0" aria-label="Punktestand und Spielstatus">'+(st.mode&&st.mode!=='classic'&&session.status==='running'?raceQueue(st):'')+'<div class="panel ranking-panel"><div class="ranking-heading"><div><h2>Rangliste</h2></div>'+lockButton()+'</div><div id="leaderboard">'+leaderboardMarkup()+'</div></div></aside></div>';
  updateTimer();
-}
-function scalePreview(){
- const box=app.querySelector('.beamer-preview'),stage=box?.querySelector('.beamer-stage');if(!stage)return;
- const scale=box.clientWidth/beamerSize.w;stage.style.transform='scale('+scale+')';box.style.height=Math.round(beamerSize.h*scale)+'px';
 }
 function header(){
  const phase=session.status==='ended'?'Beendet':'Live',on=presenterOn();
  return '<header class="studio-header"><div class="studio-identity"><span class="studio-icon" aria-hidden="true"><svg viewBox="0 0 32 32"><rect x="6" y="4" width="20" height="24" rx="4"/><path d="m11 12 2 2 3-4m3 3h3m-11 8 2 2 3-4m3 3h3"/></svg></span><div><h1 class="studio-title">Quiz <span>Studio</span></h1>'+(session.status==='lobby'?'':'<div class="studio-subtitle">Live-Quiz · '+esc(phase)+(on?' · Beamer-Fenster offen':'')+'</div>')+'</div></div><div class="studio-actions"><button class="secondary" data-action="access" aria-haspopup="dialog">Teilnahme</button><button class="secondary beamer-toggle'+(on?' is-on':'')+'" data-action="'+(on?'beamer-close':'beamer')+'" aria-pressed="'+on+'" title="'+(on?'Beamer-Fenster schließen und zur normalen Ansicht zurückkehren':'Reine Anzeige für den Beamer in einem eigenen Fenster öffnen')+'">'+(on?'Beamer schließen':'Beamer-Fenster')+'</button><button class="danger end-quiz" data-action="end-quiz">Beenden</button><a class="studio-home" href="../../index.html" title="Zum Hauptdashboard" aria-label="Zum Hauptdashboard"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h5v-5.5h3V20h5V9.5"/></svg></a></div></header>';
 }
 function beamerUrl(){const u=new URL(location.href);u.search='';u.hash='';u.searchParams.set('session',session.id);u.searchParams.set('view','beamer');return u.href;}
+function setPresenter(on){if(beamerOpen===on)return;beamerOpen=on;render();}
 // Opens the projector window; with the browser's window-management permission it moves to the other screen.
 async function openBeamer(){
  if(!session)return;
- const name='quiz-beamer-'+session.id;
- beamerWindow=window.open(beamerUrl(),name,'popup=yes,width=1280,height=720');
+ beamerWindow=window.open(beamerUrl(),'quiz-beamer-'+session.id,'popup=yes,width=1280,height=720');
  if(!beamerWindow){toast('Das Beamer-Fenster wurde vom Browser blockiert. Bitte Pop-ups für diese Seite erlauben.','error');return;}
- beamerSeen=Date.now()+5000;render();
+ setPresenter(true);
  try{
   if(!('getScreenDetails' in window))return;
   const details=await window.getScreenDetails(),other=details.screens.find(x=>x!==details.currentScreen&&!x.isPrimary)||details.screens.find(x=>x!==details.currentScreen);
@@ -291,7 +313,7 @@ async function openBeamer(){
 }
 function closeBeamer(){
  beamerChannel?.postMessage({type:'close'});try{beamerWindow?.close();}catch(e){}
- beamerWindow=null;beamerSeen=0;beamerMedia=null;render();
+ beamerWindow=null;beamerMedia=null;setPresenter(false);
 }
 function connectBeamerChannel(){
  if(!session||beamerChannel||!('BroadcastChannel' in window))return;
@@ -300,30 +322,29 @@ function connectBeamerChannel(){
   const m=e.data||{};
   if(BEAMER){
    if(m.type==='close')window.close();
-   if(m.type==='ping')beamerHello();
+   if(m.type==='ping')beamerChannel.postMessage({type:'beamer-open'});
    if(m.type==='media'){const el=app.querySelector('.beamer-media video,.beamer-media audio');if(el){if(m.cmd==='play')el.play().catch(()=>toast('Die Wiedergabe braucht einen Klick in das Beamer-Fenster.','error'));else el.pause();}}
    if(m.type==='refresh')refresh(true);
   }else{
-   if(m.type==='beamer-alive'){const was=presenterOn();beamerSeen=Math.max(beamerSeen,Date.now());if(m.w&&m.h&&(m.w!==beamerSize.w||m.h!==beamerSize.h)){beamerSize={w:m.w,h:m.h};if(was)render();}if(!was)render();}
-   if(m.type==='beamer-closed'){beamerSeen=0;render();}
+   if(m.type==='beamer-open')setPresenter(true);
+   if(m.type==='beamer-closed'){beamerWindow=null;setPresenter(false);}
   }
  };
- if(BEAMER){beamerHello();setInterval(beamerHello,2000);window.addEventListener('pagehide',()=>beamerChannel.postMessage({type:'beamer-closed'}));}
+ if(BEAMER){beamerChannel.postMessage({type:'beamer-open'});window.addEventListener('pagehide',()=>beamerChannel.postMessage({type:'beamer-closed'}));}
  else beamerChannel.postMessage({type:'ping'});
 }
-function beamerHello(){beamerChannel?.postMessage({type:'beamer-alive',w:Math.max(320,innerWidth),h:Math.max(200,innerHeight)});}
 if(BEAMER){
  // Browsers only allow fullscreen after a click inside the window itself.
  document.addEventListener('click',()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});});
  document.addEventListener('fullscreenchange',()=>{const hint=app.querySelector('[data-beamer-hint]');if(hint)hint.hidden=!!document.fullscreenElement;});
- setTimeout(()=>{const hint=app.querySelector('[data-beamer-hint]');if(hint)hint.hidden=true;document.body.dataset.beamerHintDone='';},20000);
+ setTimeout(()=>{document.body.setAttribute('data-beamer-hint-done','');},20000);
+ let resizeTimer=null;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(fitBeamer,80);});
+ document.fonts?.ready.then(()=>{if(session)fitBeamer();});
 }
 function render(){
  if(!session){app.innerHTML='<div class="panel">Live-Quiz wird geladen …</div>';return;}
  if(BEAMER){renderBeamerWindow();return;}
- presenterRendered=presenterOn();
- if(presenterRendered){renderPresenter();return;}
- if(previewObserver){previewObserver.disconnect();previewObserver=null;}
+ if(presenterOn()){renderPresenter();return;}
  const st=qstate();const q=activeQuestion();
 
  app.innerHTML=header()+(actionError?'<p class="notice" role="alert">'+esc(actionError)+'</p>':'')+'<div class="layout"><div class="main-col">'+renderQuestion()+'</div><aside class="side-col live-sidebar" tabindex="0" aria-label="Punktestand und Spielstatus">'+(st.mode&&st.mode!=='classic'?raceQueue(st):'')+'<div class="panel ranking-panel"><div class="ranking-heading"><div><h2>Rangliste</h2></div>'+lockButton()+'</div><div id="leaderboard">'+leaderboardMarkup()+'</div></div></aside></div>';
@@ -395,7 +416,7 @@ document.body.addEventListener('click',async function(e){
   else if(params.get('quiz')){await createFromQuiz(params.get('quiz'));}
   else throw new Error('Es wurde kein Quiz ausgewählt.');
   connectBeamerChannel();
-  await refresh(true);let polledAt=0;timerInterval=setInterval(function(){updateTimer();if(!BEAMER&&presenterOn()!==presenterRendered)render();const interval=qstate().mode&&qstate().mode!=='classic'?500:1500;if(!document.hidden&&Date.now()-polledAt>=interval){polledAt=Date.now();refresh(false);}},250);
+  await refresh(true);let polledAt=0;timerInterval=setInterval(function(){updateTimer();if(!BEAMER&&beamerOpen&&beamerWindow&&beamerWindow.closed){beamerWindow=null;setPresenter(false);}const interval=qstate().mode&&qstate().mode!=='classic'?500:1500;if(!document.hidden&&Date.now()-polledAt>=interval){polledAt=Date.now();refresh(false);}},250);
  }catch(e){app.innerHTML='<div class="panel"><h1>Live-Quiz konnte nicht gestartet werden</h1><p class="notice">'+esc(errText(e))+'</p><button onclick="location.href=\'index.html\'">Zum Quiz Studio</button></div>';toast('Synchronisation fehlgeschlagen: '+errText(e),'error');}
 })();
 </script>
