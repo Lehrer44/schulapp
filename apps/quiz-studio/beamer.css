@@ -88,3 +88,35 @@ body[data-studio="quiz"][data-dashboard-view="live"] #app button.lobby-action.pr
 body[data-studio="quiz"][data-dashboard-view="live"] #app button.beamer-toggle.is-on:not(.icon-button):not(.lobby-action){background:var(--flat-green);color:var(--flat-white)}
 /* A projector window needs a laptop or desktop; on phones the header keeps its former buttons. */
 @media(max-width:700px){body[data-studio="quiz"][data-dashboard-view="live"] #app button.beamer-toggle:not(.is-on){display:none}}
+
+/* Party games (Dieselbe Antwort): projector window and compact control view. */
+body[data-quiz-beamer][data-game] #bluffConnectionStatus{position:fixed;left:0;right:0;bottom:0;margin:0;padding:6px;font-size:14px;background:#fff}
+body[data-quiz-beamer][data-game] #bluffConnectionStatus:not([data-state="error"]),body[data-quiz-beamer][data-game] #appMessage{display:none}
+body[data-quiz-beamer][data-game] #app{max-width:none;margin:0;padding:0}
+.same-beamer{grid-template-columns:minmax(0,1fr) calc(var(--u)*24)}
+body[data-game] #app .beamer-stage .beamer-question-text{margin:0;font-size:calc(var(--u)*3.4*var(--fit));line-height:1.2;color:var(--flat-green)}
+body[data-game="same"] #app .beamer-stage .same-teams{grid-template-columns:repeat(auto-fit,minmax(min(100%,calc(var(--u)*17)),1fr));gap:calc(var(--u)*1.6*var(--fit));margin:calc(var(--u)*.6*var(--fit)) 0 0;padding-top:calc(var(--u)*1*var(--fit))}
+body[data-game="same"] #app .beamer-stage .same-team-heading{min-height:0;margin-bottom:calc(var(--u)*.8*var(--fit))}
+body[data-game="same"] #app .beamer-stage .same-team-heading h3{font-size:calc(var(--u)*2*var(--fit))}
+body[data-game="same"] #app .beamer-stage .same-members{gap:calc(var(--u)*.8*var(--fit))}
+body[data-game="same"] #app .beamer-stage .same-person{min-height:calc(var(--u)*4.4*var(--fit));padding:calc(var(--u)*.6*var(--fit)) calc(var(--u)*.8)}
+body[data-game="same"] #app .beamer-stage .same-person :is(.same-name,.same-answer,strong){font-size:calc(var(--u)*2*var(--fit))}
+body[data-game="same"] #app .beamer-stage .same-person .same-answer{font-size:calc(var(--u)*2.5*var(--fit))}
+body[data-game="same"] #app .beamer-stage .same-beamer-roster .same-teams{border-top:0;padding-top:0;margin-top:0}
+body[data-game] #app .beamer-stage .beamer-side{margin:0;padding:calc(var(--u)*1.5)}
+body[data-game] #app .beamer-stage .ranking-panel h2{margin:0 0 calc(var(--u)*1*var(--fit));font-size:calc(var(--u)*2*var(--fit))}
+body[data-game] #app .beamer-stage .bluff-stack{gap:calc(var(--u)*.7*var(--fit))}
+body[data-game] #app .beamer-stage .bluff-score{padding:calc(var(--u)*.6*var(--fit)) calc(var(--u)*.9);gap:calc(var(--u)*.8);font-size:calc(var(--u)*1.6*var(--fit))}
+body[data-game] #app .beamer-stage .same-score-team p{margin:0;font-size:calc(var(--u)*1.2*var(--fit));overflow-wrap:anywhere}
+body[data-game] #app .beamer-stage .same-rank{font-size:calc(var(--u)*1.4*var(--fit))}
+body[data-game] #app .beamer-stage .same-beamer-final{width:min(calc(var(--u)*80),100%);margin:0;padding:calc(var(--u)*2)}
+body[data-game] #app .beamer-stage .same-beamer-final .bluff-score{font-size:calc(var(--u)*2.2*var(--fit));padding:calc(var(--u)*1*var(--fit)) calc(var(--u)*1.4)}
+body[data-game] #app .beamer-stage .same-beamer-final .same-score-team p{font-size:calc(var(--u)*1.5*var(--fit))}
+/* Compact control view while the projector window is open: smaller question, no rules text. */
+body[data-game] #app.same-presenter .bluff-question{font-size:1.2rem;line-height:1.35}
+body[data-game] #app.same-presenter .same-teams{gap:16px;margin-top:12px;padding-top:12px}
+body[data-game] #app.same-presenter .same-person{min-height:48px;padding:8px}
+body[data-game] #app.same-presenter .same-person :is(.same-name,.same-answer){font-size:1.05rem}
+body[data-game] #app.same-presenter .same-person>button.same-name:not(.bluff-start-card):not(.bluff-clock-button){font-size:1.05rem;margin:-8px;padding:8px}
+body[data-game] #app button.beamer-toggle.is-on:not(.bluff-start-card):not(.bluff-clock-button){background:var(--flat-green);color:var(--flat-white)}
+@media(max-width:700px){body[data-game] #app button.beamer-toggle:not(.is-on){display:none}}
