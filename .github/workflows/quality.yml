@@ -77,6 +77,7 @@ jobs:
           PGDATABASE=yesno_tests node tests/yesno.browser.cjs
           PGDATABASE=rather_tests node tests/rather.browser.cjs
           PGDATABASE=same_tests node tests/same.browser.cjs
+          PGDATABASE=same_tests node tests/same-beamer.browser.cjs
           PGDATABASE=closer_tests node tests/closer.browser.cjs
           node tests/live-sidebar.browser.cjs
           node tests/layout.browser.cjs
