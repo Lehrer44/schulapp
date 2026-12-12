@@ -2,7 +2,8 @@
 (function(root){
  'use strict';
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const image=q=>q?.media?.type==='image'&&/^data:image\/(png|jpeg|webp|gif|avif|bmp);base64,[a-z0-9+/=\s]+$/i.test(q.media.data||'')?q.media.data:'';
+ // Inline pictures (data URLs) or object URLs created by the player page for a picture loaded once.
+ const image=q=>q?.media?.type==='image'&&(/^data:image\/(png|jpeg|webp|gif|avif|bmp);base64,[a-z0-9+/=\s]+$/i.test(q.media.data||'')||/^blob:https?:\/\/[^\s"'<>]+$/i.test(q.media.data||''))?q.media.data:'';
  const point=a=>!!a&&typeof a.x==='number'&&typeof a.y==='number'&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&a.x>=0&&a.x<=100&&a.y>=0&&a.y<=100;
  const target=q=>point(q?.pinTarget)&&typeof q.pinTarget.radius==='number'&&q.pinTarget.radius>=.5&&q.pinTarget.radius<=50&&Number.isFinite(q.pinAspect)&&q.pinAspect>=.01&&q.pinAspect<=100;
  const valid=q=>!!image(q)&&target(q);

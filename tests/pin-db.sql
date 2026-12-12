@@ -17,7 +17,7 @@ begin
  insert into public.quiz_live_participants(id,session_id,name) values(pid,sid,'Synthetic A'),(pid2,sid,'Synthetic B'),(pid3,sid,'Synthetic C');
  assert public.quiz_live_start(sid)->>'ok'='true';
  j:=private.quiz_live_student_state_impl(sid,pid);
- assert not (j->'question'?'pinTarget');assert j->'question'->>'text'='Find the place';assert j->'question'->'media'->>'type'='image';
+ assert not (j->'question'?'pinTarget');assert j->'question'->>'text'='Find the place';assert j->'question'->'media'->>'type'='image' or j->'question'->>'media_id'=md5('data:image/png;base64,AAAA'),'picture inline (quiz_pin.sql) or as fingerprint (quiz_pin_media.sql)';
  assert private.quiz_live_submit_response_impl(sid,pid,0,'{"x":50,"y":50,"awarded_points":999}')->>'ok'='true';
  assert private.quiz_live_submit_response_impl(sid,pid2,0,'{"x":50,"y":70}')->>'ok'='true';
  assert private.quiz_live_submit_response_impl(sid,pid3,0,'{"x":50,"y":70.01}')->>'ok'='true';
