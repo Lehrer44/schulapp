@@ -55,7 +55,7 @@ h2{font-size:1.05rem;margin:0 0 12px}
 <link rel="stylesheet" href="rich-text.css?v=design-1">
 <script src="rich-text.js?v=design-1"></script>
 <script src="play-modes.js"></script>
-<script src="pin.js?v=design-1"></script>
+<script src="pin.js?v=media-1"></script>
 <link rel="stylesheet" href="pin.css?v=design-1">
 <link rel="stylesheet" href="play-modes.css?v=flat-1">
 <link rel="stylesheet" href="../../shared/live-sidebar.css">
@@ -131,7 +131,7 @@ function renderRankingChoices(q,answer,idx,disabled){
  return '<div class="rank-choices">'+items.map((id,i)=>'<div class="rank-choice"><span class="rank-name"><span class="rank-num">'+(i+1)+'</span>'+QuizRichText.render(map[id]||{text:''})+'</span><button type="button" data-action="rank-move" data-index="'+idx+'" data-pos="'+i+'" data-dir="-1" aria-label="Element nach oben verschieben" '+(disabled||i===0?'disabled':'')+'>↑</button><button type="button" data-action="rank-move" data-index="'+idx+'" data-pos="'+i+'" data-dir="1" aria-label="Element nach unten verschieben" '+(disabled||i===items.length-1?'disabled':'')+'>↓</button></div>').join('')+'</div>';
 }
 function inputChoices(q,idx,locked,revealed,answer){
- if(q.type==='pin')return QuizPin.markup(q,{answer,showTarget:revealed,editable:!locked&&!revealed});
+ if(q.type==='pin')return q.media?QuizPin.markup(q,{answer,showTarget:revealed,editable:!locked&&!revealed}):'<p class="pin-hint" data-pin-loading role="status">Bild wird geladen …</p>';
  const opts=q.type==='single'||q.type==='multiple'?(q.options||[]):q.type==='truefalse'?[{id:'true',text:'Wahr',value:true},{id:'false',text:'Falsch',value:false}]:[];
  const selected=(q.type==='multiple'&&Array.isArray(answer))?answer:[];
  if(q.type==='shortanswer')return '<input class="text-answer" id="shortAnswer" aria-label="Deine Kurzantwort" type="text" maxlength="2000" placeholder="Deine Antwort …" value="'+esc(answer==null?'':answer)+'" '+(locked||revealed?'disabled':'')+' autocomplete="off">';
@@ -147,8 +147,31 @@ function renderRanking(rows){
  if(!rows||!rows.length)return '<div class="waiting">Die Rangliste erscheint, sobald die Lehrkraft das Quiz startet.</div>';
  return '<div class="rank-list">'+rows.map((r,i)=>'<div class="rank-item '+(r.name===participantName?'me ':'')+(r.answered?'answered':'')+'"><span class="rank-no">'+(i+1)+'</span><span class="rank-person">'+esc(r.name)+(r.answered?'<span class="visually-hidden"> · Abgegeben</span>':'')+'</span><span class="score">'+(Number(r.score)||0).toLocaleString('de-DE')+' P</span></div>').join('')+'</div>';
 }
+// Pin pictures: loaded once per question (quiz_live_pin_media) and kept as an object URL. Polls stay small,
+// and a re-render reuses the decoded picture instead of rebuilding it. Older servers that still send the
+// picture inline are handled the same way.
+const pinMedia=new Map();let pinLoading='';
+function pinKey(state){const q=state?.question;if(!q||q.type!=='pin')return '';const d=q.media?.data;return state.current_index+':'+(q.media_id||(typeof d==='string'&&d.startsWith('data:')?d.length+':'+d.slice(-40):''));}
+async function objectUrl(data){const blob=await (await fetch(data)).blob();return URL.createObjectURL(blob);}
+function preparePinMedia(state){
+ const q=state?.question,key=pinKey(state);if(!key)return;
+ const cached=pinMedia.get(key);if(cached){q.media=cached;return;}
+ const inline=typeof q.media?.data==='string'&&q.media.data.startsWith('data:')?q.media.data:'';
+ q.media=null;
+ if(pinLoading===key||(!inline&&!q.media_id))return;
+ pinLoading=key;
+ (async()=>{
+  try{
+   let data=inline,name=q.media_name||'';
+   if(!data){const r=await rpc('quiz_live_pin_media',{p_session_id:sessionId,p_participant_id:participantId,p_token:participantToken,p_question_index:state.current_index});data=r.media.data;name=r.media.name||name;}
+   const media={type:'image',name,data:await objectUrl(data)};pinMedia.set(key,media);
+   if(studentState&&pinKey(studentState)===key){studentState.question.media=media;lastRenderedKey='';render();}
+  }catch(e){setConnectionStatus('error','Das Bild der Pin-Frage konnte nicht geladen werden. Neuer Versuch …');}
+  finally{pinLoading='';}
+ })();
+}
 function stateSignature(s){
- return [s.status,s.current_index,s.locked,s.revealed,JSON.stringify(s.question_state),JSON.stringify(s.question),JSON.stringify(s.own_response),JSON.stringify(s.leaderboard)].join('|');
+ return [s.status,s.current_index,s.locked,s.revealed,JSON.stringify(s.question_state),JSON.stringify(s.question,(k,v)=>k==='data'&&typeof v==='string'&&v.length>200?v.length:v),JSON.stringify(s.own_response),JSON.stringify(s.leaderboard)].join('|');
 }
 function render(){
  const focused=document.activeElement,focusId=focused?.id,start=focused?.selectionStart,end=focused?.selectionEnd;
@@ -180,7 +203,10 @@ function render(){
   main='<div class="panel"><div class="question-bar"><span>Frage '+(idx+1)+' von '+s.question_count+'</span><span>'+esc(q.points||0)+' Punkte</span>'+timer+'</div><h1>'+ (q.type==='pin'?(q.text?QuizRichText.render(q):'Setze deinen Pin auf die gesuchte Stelle.'):q.type==='ranking'?'Bringe die Elemente in die richtige Reihenfolge.':q.type==='truefalse'?'Wahr oder falsch?':q.type==='shortanswer'?'Trage deine Antwort ein.':'Wähle deine Antwort'+(q.type==='multiple'?'(n)':'')+'.')+'</h1>'+inputChoices(q,idx,locked,!!s.revealed,answer)+result+'<div class="row" style="margin-top:15px"><button id="submitAnswer" '+(locked||saveBusy?'disabled':'')+'>Antwort abgeben</button><span class="muted" style="font-size:.82rem">'+(s.round_open===false?'Warte auf die Freigabe.':s.revealed?'Antwortphase abgeschlossen.':mode==='speed'&&own?'Deine erste Abgabe zählt.':s.locked?'Antwortphase gesperrt.':own?'Du kannst deine Antwort noch ändern.':'Deine Antwort bleibt bis zur Abgabe auf diesem Gerät.')+'</span></div></div>';
   }
  }
+ const keptPin=app.querySelector('[data-quiz-pin] .quiz-pin-board img');
  app.innerHTML='<div class="layout"><div class="main">'+main+'</div><aside class="side live-sidebar" tabindex="0" aria-label="Rangliste"><div class="panel"><h2>Rangliste</h2>'+renderRanking(s.leaderboard||[])+'</div></aside></div>';
+ // Keep the already decoded pin picture: a new <img> would flash empty while it decodes again.
+ const freshPin=app.querySelector('[data-quiz-pin] .quiz-pin-board img');if(keptPin&&freshPin&&keptPin.complete&&keptPin.getAttribute('src')===freshPin.getAttribute('src'))freshPin.replaceWith(keptPin);
  bindAnswerInputs(q,idx);
  const buzz=document.getElementById('buzzButton');if(buzz)buzz.onclick=submitBuzz;
  const submit=document.getElementById('submitAnswer');if(submit)submit.onclick=submitAnswer;
@@ -234,6 +260,7 @@ async function refreshState(force){
  if(pollBusy||!sessionId||!participantId)return;pollBusy=true;
  try{
   const state=await rpc('quiz_live_student_state_secure',{p_session_id:sessionId,p_participant_id:participantId,p_token:participantToken});
+  preparePinMedia(state);
   if(!saveBusy)setConnectionStatus('ready',state.own_response?'Verbunden · Antwort gespeichert.':'Verbunden · Deine Eingabe ist erst nach der Abgabe gespeichert.');
   leaderboard=state.leaderboard||[];
   const sig=stateSignature(state);

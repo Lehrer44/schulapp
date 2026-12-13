@@ -65,7 +65,7 @@ h2{font-size:1.15rem;margin:0 0 12px;letter-spacing:-.02em}
 <link rel="stylesheet" href="rich-text.css?v=design-1">
 <script src="rich-text.js?v=design-1"></script>
 <script src="play-modes.js"></script>
-<script src="pin.js?v=design-1"></script>
+<script src="pin.js?v=media-1"></script>
 <link rel="stylesheet" href="pin.css?v=design-1">
 <link rel="stylesheet" href="play-modes.css?v=flat-1">
 <link rel="stylesheet" href="../../shared/live-sidebar.css">
@@ -357,6 +357,22 @@ async function loadSession(){
  if(r.data.owner_id!==user.id)throw new Error('Diese Sitzung gehört nicht deinem Lehrerkonto.');
  session=r.data;
 }
+// Pin pictures go to every student. At live start they are reduced to at most 1600 px and stored as JPEG,
+// which usually turns several MB into a few hundred KB; the quiz library itself stays unchanged.
+async function shrinkPinImage(data){
+ const img=new Image();img.src=data;await img.decode();
+ const w=img.naturalWidth,h=img.naturalHeight,scale=Math.min(1,1600/Math.max(w,h));
+ if(scale===1&&data.length<450000)return data;
+ const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);
+ const out=canvas.toDataURL('image/jpeg',0.82);return out.length<data.length?out:data;
+}
+// Teacher board and projector keep each pin picture as an object URL: re-renders reuse the decoded image.
+async function usePinObjectUrls(){
+ for(const q of session?.quiz_snapshot?.questions||[]){
+  if(q.type==='pin'&&typeof q.media?.data==='string'&&q.media.data.startsWith('data:image/')){try{const blob=await (await fetch(q.media.data)).blob();q.media={...q.media,data:URL.createObjectURL(blob)};}catch(e){}}
+ }
+}
 async function createFromQuiz(quizId){
  const store=createLibraryStore(db,'quiz');const library=await store.load(user);
  if(!library)throw new Error('Noch keine Quizbibliothek gespeichert.');
@@ -364,6 +380,7 @@ async function createFromQuiz(quizId){
  const quiz=source?{...source,rules_version:1,questions:source.questions.map(q=>({...q,playMode:q.type==='pin'?'classic':QuizModes.normalise(q.playMode)}))}:null;
  if(!quiz)throw new Error('Quiz nicht gefunden. Prüfe, ob es bereits in der Cloud gespeichert wurde.');
  if(!quiz.questions||!quiz.questions.length)throw new Error('Dieses Quiz enthält noch keine Fragen.');
+ for(const q of quiz.questions){if(q.type==='pin'&&q.media?.type==='image'&&/^data:image\//.test(q.media.data||'')){try{q.media={...q.media,data:await shrinkPinImage(q.media.data)};}catch(e){/* keep the original picture */}}}
  const created=await rpc('quiz_live_create',{p_quiz:quiz});
  session={id:created.session_id,owner_id:user.id,quiz_title:created.title,quiz_snapshot:quiz,status:'lobby',join_code:created.join_code,current_index:-1,question_states:quiz.questions.map(q=>({mode:QuizModes.normalise(q.playMode),opened_at:null,locked:false,revealed:false,timer_seconds:null,timer_deadline:null})),updated_at:new Date().toISOString()};
  history.replaceState(null,'',location.pathname+'?session='+encodeURIComponent(session.id));
@@ -415,7 +432,7 @@ document.body.addEventListener('click',async function(e){
   else if(params.get('session')){await loadSession();if(session.status==='running'&&session.quiz_snapshot?.rules_version===1)await rpc('quiz_live_start',{p_session_id:session.id});}
   else if(params.get('quiz')){await createFromQuiz(params.get('quiz'));}
   else throw new Error('Es wurde kein Quiz ausgewählt.');
-  connectBeamerChannel();
+  await usePinObjectUrls();connectBeamerChannel();
   await refresh(true);let polledAt=0;timerInterval=setInterval(function(){updateTimer();if(!BEAMER&&beamerOpen&&beamerWindow&&beamerWindow.closed){beamerWindow=null;setPresenter(false);}const interval=qstate().mode&&qstate().mode!=='classic'?500:1500;if(!document.hidden&&Date.now()-polledAt>=interval){polledAt=Date.now();refresh(false);}},250);
  }catch(e){app.innerHTML='<div class="panel"><h1>Live-Quiz konnte nicht gestartet werden</h1><p class="notice">'+esc(errText(e))+'</p><button onclick="location.href=\'index.html\'">Zum Quiz Studio</button></div>';toast('Synchronisation fehlgeschlagen: '+errText(e),'error');}
 })();
