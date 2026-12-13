@@ -6,6 +6,8 @@
  const call=(name,args)=>rpc(client,name,args),isHost=mode==='host';
  let state=null,room=params.get('session'),credentials=null,channel=null,poll=null,tick=null,refreshBusy=false,refreshAgain=false,actionBusy=false,signature='',serverOffset=0;
  let draftRound=null,draftAnswer=null,draftEstimate=null,questions=[],editing=null;
+ // Blue rows while a player has left the game page (teacher ranking and projector only).
+ let awayIds=new Set();const presence=mode==='student'&&window.QuizPresence?QuizPresence.player({client,kind:'yesno',ids:()=>room&&credentials?.player?{session:room,player:credentials.player,token:credentials.token}:null}):null;
  function say(text,success=false){notice.textContent=text;notice.classList.toggle('yn-success',success);}
  function header(title,actions=''){return '<header class="studio-header"><div class="studio-identity"><span class="studio-icon" aria-hidden="true">⧉</span><div><h1 class="studio-title">Ja oder <span>Nein</span></h1><p class="studio-subtitle">'+esc(title)+'</p></div></div><div class="studio-actions">'+actions+'<a class="studio-home" href="../../../index.html" title="Zum Hauptdashboard" aria-label="Zum Hauptdashboard"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h5v-5.5h3V20h5V9.5"/></svg></a></div></header>';}
  function rules(){return '<p class="muted">'+'Antworte mit Ja oder Nein. Schätze die Zahl aller Ja-Stimmen inklusive deiner eigenen.</p><ul class="yn-rules"><li>Genau richtig: '+(state?.exact_points??3)+' Punkte.</li><li>Bis zu '+(state?.tolerance??1)+' Personen daneben: '+(state?.near_points??1)+' Punkte.</li><li>Sonst oder ohne Abgabe: 0 Punkte.</li></ul>';}
@@ -78,9 +80,9 @@
   const rows=state.players.map((p,i)=>{
    const submitted=state.phase==='question'&&p.submitted;
    const rank=terminal?1+state.players.filter(other=>Number(other.score)>Number(p.score)).length:i+1;
-   return '<div class="yn-score yn-lobby-score '+(p.id===credentials?.player?'me ':'')+(submitted?'has-vote':'')+'" data-player-id="'+esc(p.id)+'"><span>'+rank+'</span><strong class="yn-score-name">'+esc(p.name)+(submitted?'<span class="visually-hidden"> · Stimme abgegeben</span>':'')+'</strong>'+kickButton(p)+'<b>'+p.score+' P</b></div>';
+   return '<div class="yn-score yn-lobby-score '+(p.id===credentials?.player?'me ':'')+(submitted?'has-vote':'')+(awayIds.has(p.id)?' away':'')+'" data-player-id="'+esc(p.id)+'"><span>'+rank+'</span><strong class="yn-score-name">'+esc(p.name)+(submitted?'<span class="visually-hidden"> · Stimme abgegeben</span>':'')+'</strong>'+kickButton(p)+'<b>'+p.score+' P</b></div>';
   }).join('');
-  const content=rows?'<div class="yn-lobby-score-list">'+rows+'</div>':'<div class="yn-lobby-empty">noch keine Teilnehmer</div>';return final?content:'<section class="panel yn-lobby-ranking"><h2>Rangliste</h2>'+content+'</section>';
+  const content=rows?(!final&&state.players.some(p=>awayIds.has(p.id))?QuizPresence.legend:'')+'<div class="yn-lobby-score-list">'+rows+'</div>':'<div class="yn-lobby-empty">noch keine Teilnehmer</div>';return final?content:'<section class="panel yn-lobby-ranking"><h2>Rangliste</h2>'+content+'</section>';
  }
  function gameHeader(actions){return isHost?'<header class="studio-header"><div class="studio-identity"><span class="studio-icon" aria-hidden="true">⧉</span><h1 class="studio-title">Ja oder <span>Nein</span></h1></div><div class="studio-actions">'+actions+'<a class="studio-home" href="../../../index.html" title="Zum Hauptdashboard" aria-label="Zum Hauptdashboard"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h5v-5.5h3V20h5V9.5"/></svg></a></div></header>':'';}
  function renderLobby(){
@@ -158,7 +160,8 @@
    }
    if(state&&(data.phase!==state.phase||data.round_index!==state.round_index))say('');
    serverOffset=Date.parse(data.server_now)-(started+Date.now())/2;state=data;
-   const next=[data.session_id,data.revision,data.phase,data.round_index,data.can_evaluate,data.reveal_answers].join(':');if(next!==signature){signature=next;renderGame();}
+   if(isHost&&window.QuizPresence){const set=await QuizPresence.host({client,kind:'yesno',session:room});if(set)awayIds=set;}
+   const next=[data.session_id,data.revision,data.phase,data.round_index,data.can_evaluate,data.reveal_answers,[...awayIds].sort().join(',')].join(':');if(next!==signature){signature=next;renderGame();}
    setConnectionStatus('ready',['lobby','finished','ended'].includes(data.phase)?'Mit Supabase verbunden':'Verbunden · Spielstand aktualisiert.');
   }catch(err){
    setConnectionStatus('error','Verbindung unterbrochen. Wir versuchen es automatisch erneut.');
@@ -173,7 +176,7 @@
   }finally{refreshBusy=false;if(refreshAgain){refreshAgain=false;queueMicrotask(refresh);}}
  }
  function connect(){
-  if(!room)return;if(channel)client.removeChannel(channel);channel=client.channel('yesno-signal-'+room).on('postgres_changes',{event:'UPDATE',schema:'public',table:'yesno_live_signals',filter:'session_id=eq.'+room},()=>refresh()).subscribe(status=>{if(status==='SUBSCRIBED')refresh();});
+  if(!room)return;presence?.reset();if(channel)client.removeChannel(channel);channel=client.channel('yesno-signal-'+room).on('postgres_changes',{event:'UPDATE',schema:'public',table:'yesno_live_signals',filter:'session_id=eq.'+room},()=>refresh()).subscribe(status=>{if(status==='SUBSCRIBED')refresh();});
   clearInterval(poll);clearInterval(tick);poll=setInterval(refresh,1500);tick=setInterval(updateClock,250);
  }
  window.addEventListener('online',()=>refresh());window.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});

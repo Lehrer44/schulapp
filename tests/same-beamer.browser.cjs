@@ -2,8 +2,8 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
 const {chromium}=require('playwright'),root=path.resolve(__dirname,'..'),output=path.join(root,'test-results');fs.mkdirSync(output,{recursive:true});
 const teacher='11111111-1111-4111-8111-111111111111',lit=s=>"'"+String(s).replace(/'/g,"''")+"'";
-const signatures={same_question_list:[],same_question_save:['p_id','p_question','p_kind'],same_question_delete:['p_id'],same_quiz_list:[],same_quiz_save:['p_id','p_name','p_question_ids'],same_quiz_delete:['p_id'],same_quiz_start:['p_id'],same_create:['p_round_count','p_question_ids'],same_join:['p_code','p_name','p_token'],same_host_state:['p_session_id'],same_player_state:['p_session_id','p_player_id','p_token'],same_host_action:['p_session_id','p_round','p_phase','p_action'],same_answer:['p_session_id','p_player_id','p_token','p_round','p_answer'],same_manage:['p_session_id','p_round','p_phase','p_action','p_target','p_team','p_value'],classroom_resolve_code:['p_join_code','p_kind_hint'],classroom_kick_player:['p_kind','p_session_id','p_player_id']};
-const participant=new Set(['same_join','same_player_state','same_answer','classroom_resolve_code']);
+const signatures={same_question_list:[],same_question_save:['p_id','p_question','p_kind'],same_question_delete:['p_id'],same_quiz_list:[],same_quiz_save:['p_id','p_name','p_question_ids'],same_quiz_delete:['p_id'],same_quiz_start:['p_id'],same_create:['p_round_count','p_question_ids'],same_join:['p_code','p_name','p_token'],same_host_state:['p_session_id'],same_player_state:['p_session_id','p_player_id','p_token'],same_host_action:['p_session_id','p_round','p_phase','p_action'],same_answer:['p_session_id','p_player_id','p_token','p_round','p_answer'],same_manage:['p_session_id','p_round','p_phase','p_action','p_target','p_team','p_value'],classroom_resolve_code:['p_join_code','p_kind_hint'],classroom_kick_player:['p_kind','p_session_id','p_player_id'],classroom_presence:['p_kind','p_session_id','p_player_id','p_token','p_away'],classroom_presence_list:['p_kind','p_session_id']};
+const participant=new Set(['classroom_presence','same_join','same_player_state','same_answer','classroom_resolve_code']);
 function value(v){if(v==null)return 'null';if(Array.isArray(v))return 'array['+v.map(Number).join(',')+']::bigint[]';return typeof v==='number'?String(v):lit(v);}
 let db,serial=Promise.resolve();
 function sql(query){if(db)return db.exec(query);return Promise.resolve(execFileSync('psql',['-X','-q','-A','-t','-v','ON_ERROR_STOP=1','-c',query],{encoding:'utf8'}).trim().split('\n').filter(Boolean).at(-1));}
@@ -65,6 +65,12 @@ function load(file){return fs.readFileSync(file,'utf8').replace(/^\\set.*$/mg,''
   await beamer.locator('.beamer-question-text').getByText('Nenne eine Farbe für den Beamer-Test.').waitFor();
   assert(await beamer.locator('.beamer-question-text').evaluate(el=>parseFloat(getComputedStyle(el).fontSize))>=36,'Large question text');
   await beamer.waitForFunction(()=>/^\d+$/.test(document.querySelector('[data-same-timer]')?.textContent||''));
+  // Away marker: blue on the laptop and on the projector while a player's page is hidden.
+  {const hide=async(page,hidden)=>page.evaluate(h=>{Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>h?'hidden':'visible'});Object.defineProperty(document,'hidden',{configurable:true,get:()=>h});document.dispatchEvent(new Event('visibilitychange'));},hidden);
+   await hide(players[1],true);await beamer.locator('.beamer-stage .same-person.away').waitFor();await host.locator('.same-person.away').waitFor();
+   assert.equal(await beamer.locator('.beamer-stage .same-person.away').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(37, 99, 235)');
+   await beamer.screenshot({path:path.join(output,'same-beamer-away.png')});
+   await hide(players[1],false);await beamer.locator('.same-person.away').waitFor({state:'detached'});await host.locator('.same-person.away').waitFor({state:'detached'});}
   for(const [i,answer] of ['Rot','rot','Blau'].entries()){await players[i].locator('#answerText').fill(answer);await players[i].locator('#answerForm button').click();await players[i].getByText('✓ Deine Antwort ist gespeichert.',{exact:true}).waitFor();}
   await beamer.waitForFunction(()=>document.querySelectorAll('.beamer-stage .same-person.has-answer').length===3);
   const hidden=(await beamer.locator('#app').innerText()).toLowerCase();assert(!hidden.includes('rot')&&!hidden.includes('blau'),'Hidden answers stay off the projector');
