@@ -65,5 +65,19 @@
    fit
   };
  }
- window.QuizBeamer={create,fit};
+ // Shared projector screens for the party games: lobby, round (content left, ranking right) and final ranking.
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function lobby({title,code,url,names}){
+  const u=new URL(url);
+  return '<div class="beamer-screen beamer-lobby"><section class="beamer-join" data-fit><h1 class="beamer-title">'+esc(title)+'</h1><div class="beamer-qr" data-beamer-qr></div><p class="beamer-url">'+esc(u.host+u.pathname)+'</p><p class="beamer-code-label">Code</p><div class="beamer-code">'+esc(code)+'</div></section><section class="beamer-players" data-fit><h2>'+names.length+' dabei</h2><div class="beamer-names">'+(names.length?names.map(n=>'<span class="beamer-name'+(n.away?' away':'')+'">'+esc(n.name)+'</span>').join(''):'<p class="beamer-wait">Wartet auf die ersten Namen …</p>')+'</div></section></div>';
+ }
+ function round({main,ranking}){return '<div class="beamer-screen same-beamer"><section class="beamer-main" data-fit>'+main+'</section><aside class="panel ranking-panel beamer-side" data-fit><h2>Rangliste</h2>'+ranking+'</aside></div>';}
+ function final({title,ranking}){return '<div class="beamer-screen beamer-final"><h1 class="beamer-title">'+esc(title)+'</h1><section class="panel ranking-panel bluff-final-result same-beamer-final" data-fit><h2>Endplatzierung</h2><div class="bluff-final-ranking">'+ranking+'</div></section></div>';}
+ function show(app,link,markup,qrUrl){
+  app.innerHTML='<div class="beamer-stage beamer-window">'+markup+'</div>'+link.hint();app.setAttribute('aria-busy','false');
+  app.querySelectorAll('[data-beamer-qr]').forEach(el=>{if(typeof QRCode==='function'){new QRCode(el,{text:qrUrl,width:360,height:360,colorDark:'#329a77',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});el.removeAttribute('title');}});
+  fit(app);
+ }
+ function button(on){return '<button class="beamer-toggle'+(on?' is-on':'')+'" data-action="'+(on?'beamer-close':'beamer')+'" aria-pressed="'+on+'" title="'+(on?'Beamer-Fenster schließen und zur normalen Ansicht zurückkehren':'Reine Anzeige für den Beamer in einem eigenen Fenster öffnen')+'">'+(on?'Beamer schließen':'Beamer-Fenster')+'</button>';}
+ window.QuizBeamer={create,fit,lobby,round,final,show,button};
 })();

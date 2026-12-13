@@ -91,6 +91,17 @@ Grenzen: Ein zweites Gerät lässt sich nicht erkennen; geteilte Bildschirme auf
 
 `supabase/quiz_presence.sql` (nach `quiz_teacher_answers.sql` und `player_kick.sql` einspielen) ergänzt für das Quiz die Spalte `away_at` und `away` im Lehrkraft-Zustand (`quiz_live_presence`), für die Partyspiele die private Tabelle `classroom_presence` mit `classroom_presence` (Teilnehmende, Token-Prüfung) und `classroom_presence_list` (nur Eigentümerin bzw. Eigentümer). Die Partyspiele nutzen `apps/quiz-studio/presence.js`. Tests: `tests/quiz-presence-db.sql`, Abschnitt in `tests/closer-db.sql`, `tests/presence.browser.cjs`, Prüfungen in `tests/closer.browser.cjs` und `tests/same-beamer.browser.cjs`.
 
+### Beamer-Fenster in Manipulation, Wer würde eher, Ja oder Nein und Näher dran
+
+Auch diese vier Spiele haben in der Spielleitung den Knopf „Beamer-Fenster“ (`live.html?session=…&view=beamer`). Die Leinwand zeigt in der Lobby Titel, QR-Code, Adresse, Code und alle Namen, in der Runde links den Inhalt und rechts die Rangliste, am Ende die Endplatzierung – ohne Knöpfe, alles ohne Scrollen im Fenster:
+
+- **Manipulation:** Frage, Timer, Anzahl der Antworten bzw. Stimmen, Antwortkarten in der Abstimmung und bei der gemeinsamen Enthüllung mit Autoren und Abstimmenden.
+- **Wer würde eher:** Aussage, die Namen zur Wahl, Anzahl der Stimmen, beim Auswerten die Balken (aufgedeckt wird weiter am Laptop per Klick, auf der Leinwand gibt es keine Klickflächen) und danach die Abstimmenden.
+- **Ja oder Nein:** Frage, Timer, Anzahl der Antworten und die Auswertung mit Ja-Summe, Tipps und Punkten.
+- **Näher dran:** Frage, Einheit, Anzahl der Tipps, nach dem Auflösen Lösung, Zahlenstrahl und Ergebnisse.
+
+Lange Listen (Balken, Ergebnisse, Auswertung, Endplatzierung) erscheinen ab etwa 9–11 Einträgen in zwei Spalten, sehr lange Endplatzierungen in drei. Das Laptop-Fenster bleibt die gewohnte Steuerung; solange das Beamer-Fenster offen ist, ist die Frage dort kleiner. Wer gerade die Seite verlassen hat, ist auch auf der Leinwand blau. Bildschirmaufbau und Fensterverbindung liegen gemeinsam in `apps/quiz-studio/beamer-link.js`, die Darstellung in `apps/quiz-studio/beamer.css`. Kein SQL-Update nötig. `tests/party-beamer.browser.cjs` spielt jedes der vier Spiele mit 15 Personen gegen die echten PostgreSQL-RPCs durch (Lobby, Runde, Auflösung, kurzes Laptop-Fenster, Endplatzierung).
+
 ## Live-Spielweisen im Quiz Studio
 
 Die Spielweise wird pro Frage im Editor gewählt: Klassisch, Buzzer oder Schnellantwort. Fehlende oder frühere „Standard übernehmen“-Einstellungen werden als klassisch behandelt. Beim Klick auf „Live mit Schülern“ wird direkt eine Wartelobby angelegt. Erst „Quiz starten“ zeigt die erste Frage und öffnet gleichzeitig die Antworten. „Weiter“ zeigt und öffnet jeweils die nächste Frage. Beim Zurückgehen bleiben bereits erfolgte Bewertungen und Zeitstempel erhalten.
