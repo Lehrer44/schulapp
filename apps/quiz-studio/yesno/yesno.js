@@ -152,7 +152,7 @@
  async function refresh(){
   if(!room)return;if(refreshBusy){refreshAgain=true;return;}refreshBusy=true;
   try{
-   let started=Date.now(),data=await call(isHost?'yesno_host_state':'yesno_player_state',isHost?{p_session_id:room}:playerArgs());
+   let started=Date.now();const [first,away]=await Promise.all([call(isHost?'yesno_host_state':'yesno_player_state',isHost?{p_session_id:room}:playerArgs()),isHost&&window.QuizPresence?QuizPresence.host({client,kind:'yesno',session:room}):null]);let data=first;if(away)awayIds=away;
    if(!isHost&&data.phase==='lobby'&&data.players.some(p=>p.id===credentials.player&&!p.ready)){
     try{await call('yesno_ready',{...playerArgs(),p_ready:true});}
     catch(e){if(e.code!=='PHASE_CHANGED')throw e;}
@@ -160,7 +160,6 @@
    }
    if(state&&(data.phase!==state.phase||data.round_index!==state.round_index))say('');
    serverOffset=Date.parse(data.server_now)-(started+Date.now())/2;state=data;
-   if(isHost&&window.QuizPresence){const set=await QuizPresence.host({client,kind:'yesno',session:room});if(set)awayIds=set;}
    const next=[data.session_id,data.revision,data.phase,data.round_index,data.can_evaluate,data.reveal_answers,[...awayIds].sort().join(',')].join(':');if(next!==signature){signature=next;renderGame();}
    setConnectionStatus('ready',['lobby','finished','ended'].includes(data.phase)?'Mit Supabase verbunden':'Verbunden · Spielstand aktualisiert.');
   }catch(err){
