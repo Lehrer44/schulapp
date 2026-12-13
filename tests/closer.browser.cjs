@@ -2,8 +2,8 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
 const {chromium}=require('playwright'),root=path.resolve(__dirname,'..'),output=path.join(root,'test-results');fs.mkdirSync(output,{recursive:true});
 const teacher='11111111-1111-4111-8111-111111111111',lit=s=>"'"+String(s).replace(/'/g,"''")+"'";
-const signatures={closer_question_list:[],closer_question_save:['p_id','p_question','p_answer','p_unit'],closer_question_delete:['p_id'],closer_quiz_list:[],closer_quiz_save:['p_id','p_name','p_question_ids'],closer_quiz_delete:['p_id'],closer_quiz_start:['p_id'],closer_create:['p_round_count','p_question_ids'],closer_join:['p_code','p_name','p_token'],closer_host_state:['p_session_id'],closer_player_state:['p_session_id','p_player_id','p_token'],closer_host_action:['p_session_id','p_round','p_phase','p_action'],closer_guess:['p_session_id','p_player_id','p_token','p_round','p_value'],classroom_resolve_code:['p_join_code','p_kind_hint'],classroom_kick_player:['p_kind','p_session_id','p_player_id']};
-const participant=new Set(['closer_join','closer_player_state','closer_guess','classroom_resolve_code']);
+const signatures={closer_question_list:[],closer_question_save:['p_id','p_question','p_answer','p_unit'],closer_question_delete:['p_id'],closer_quiz_list:[],closer_quiz_save:['p_id','p_name','p_question_ids'],closer_quiz_delete:['p_id'],closer_quiz_start:['p_id'],closer_create:['p_round_count','p_question_ids'],closer_join:['p_code','p_name','p_token'],closer_host_state:['p_session_id'],closer_player_state:['p_session_id','p_player_id','p_token'],closer_host_action:['p_session_id','p_round','p_phase','p_action'],closer_guess:['p_session_id','p_player_id','p_token','p_round','p_value'],classroom_resolve_code:['p_join_code','p_kind_hint'],classroom_kick_player:['p_kind','p_session_id','p_player_id'],classroom_presence:['p_kind','p_session_id','p_player_id','p_token','p_away'],classroom_presence_list:['p_kind','p_session_id']};
+const participant=new Set(['classroom_presence','closer_join','closer_player_state','closer_guess','classroom_resolve_code']);
 function value(v){if(v==null)return 'null';if(Array.isArray(v))return 'array['+v.map(Number).join(',')+']::bigint[]';return typeof v==='number'?String(v):lit(v);}
 let serial=Promise.resolve();
 const sql=query=>execFileSync('psql',['-X','-q','-A','-t','-v','ON_ERROR_STOP=1','-c',query],{encoding:'utf8'}).trim().split('\n').filter(Boolean).at(-1);
@@ -63,6 +63,13 @@ async function rpc(name,args,host){
    assert.equal(await row.locator('.kick-player').evaluate(el=>getComputedStyle(el).opacity),'0');await row.hover();await row.locator('.kick-player').click();await row.waitFor({state:'detached'});
    await x.getByText('Die Spielleitung hat dich aus dem Spiel entfernt. Du kannst mit einem anderen Namen wieder beitreten.',{exact:true}).waitFor();await x.locator('#joinForm').waitFor();await x.close();}
   await host.locator('[data-action="start"]').click();for(const p of players)await p.locator('#guessValue').waitFor();
+  // Away marker: a player whose page is hidden turns blue in the host ranking until the page is visible again.
+  {const hide=async(page,hidden)=>page.evaluate(h=>{Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>h?'hidden':'visible'});Object.defineProperty(document,'hidden',{configurable:true,get:()=>h});document.dispatchEvent(new Event('visibilitychange'));},hidden);
+   await hide(players[0],true);const away=host.locator('.bluff-score.away').filter({hasText:'Ada'});await away.waitFor();
+   assert.equal(await away.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(37, 99, 235)');await host.locator('.away-legend').waitFor();
+   assert.equal(await host.locator('.bluff-score.away').count(),1);assert.equal(await players[1].locator('.away,.away-legend').count(),0,'Players never see the marker');
+   await host.screenshot({path:path.join(output,'closer-away-host.png'),fullPage:true});
+   await hide(players[0],false);await host.locator('.bluff-score.away').waitFor({state:'detached'});assert.equal(await host.locator('.away-legend').count(),0);}
   assert.equal(await players[0].locator('.closer-unit').innerText(),'Seiten');
   // Guesses: words are rejected, German decimals work, a guess can be changed until the reveal.
   await players[0].locator('#guessValue').fill('neunzig');await players[0].locator('#sendGuess').click();await players[0].getByText('Gib deinen Tipp als Zahl ein, z. B. 150 oder 2,5.',{exact:true}).waitFor();

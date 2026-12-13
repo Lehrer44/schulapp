@@ -161,3 +161,33 @@ begin
  assert public.closer_guess(sid,(j->>'player_id')::uuid,repeat('b',64),0,'12')->>'ok'='true';
 end;$$;
 select 'PASS: Näher dran removes players and lets the removed tab rejoin' as result;
+
+-- Away marker for the party games (shared by all five): player reports, owner lists.
+set check_function_bodies=off;
+\ir ../supabase/quiz_presence.sql
+set check_function_bodies=on;
+do $$declare u uuid:=gen_random_uuid();sid uuid;code text;a uuid;b uuid;j jsonb;
+begin
+ insert into auth.users values(u);perform set_config('request.jwt.claim.sub',u::text,false);
+ j:=public.closer_create(1,null);sid:=(j->>'session_id')::uuid;code:=j->>'join_code';
+ a:=(public.closer_join(code,'Ada',repeat('a',64))->>'player_id')::uuid;b:=(public.closer_join(code,'Ben',repeat('b',64))->>'player_id')::uuid;
+ assert public.classroom_presence_list('closer',sid)->'away'='[]'::jsonb;
+ assert public.classroom_presence('closer',sid,a,repeat('a',64),true)->>'ok'='true';
+ assert public.classroom_presence('closer',sid,a,repeat('a',64),true)->>'ok'='true','repeat is harmless';
+ assert public.classroom_presence('closer',sid,a,repeat('b',64),true)->>'error'='INVALID_PARTICIPANT_TOKEN';
+ assert public.classroom_presence('quiz',sid,a,repeat('a',64),true)->>'error'='INVALID_INPUT';
+ assert public.classroom_presence_list('closer',sid)->'away'=jsonb_build_array(a);
+ perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,false);
+ assert public.classroom_presence_list('closer',sid)->>'error'='NOT_OWNER';
+ perform set_config('request.jwt.claim.sub',u::text,false);
+ assert public.classroom_presence('closer',sid,a,repeat('a',64),false)->>'ok'='true';
+ assert public.classroom_presence_list('closer',sid)->'away'='[]'::jsonb;
+ -- A removed player disappears from the list.
+ assert public.classroom_presence('closer',sid,b,repeat('b',64),true)->>'ok'='true';
+ assert public.classroom_kick_player('closer',sid,b)->>'ok'='true';
+ assert public.classroom_presence_list('closer',sid)->'away'='[]'::jsonb;
+ assert not has_function_privilege('anon','public.classroom_presence_list(text,uuid)','execute');
+ assert has_function_privilege('anon','public.classroom_presence(text,uuid,uuid,text,boolean)','execute');
+ assert not has_table_privilege('anon','private.classroom_presence','select');
+end;$$;
+select 'PASS: party-game away marker reported by the player, listed for the owner only' as result;

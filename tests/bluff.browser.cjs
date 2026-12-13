@@ -242,6 +242,8 @@ await players[2].screenshot({path:path.join(output,'bluff-vote-mobile.png'),full
  }
  await host.locator('[data-action="show_answers"]').waitFor();await host.waitForFunction(()=>!document.querySelector('[data-action="show_answers"]').disabled);
  await host.locator('[data-action="show_answers"]').click();
+ // Read the options only once the server has stored them (the click returns before the RPC completes).
+ await host.locator('.bluff-option').first().waitFor();
  const finalTruth=sql('select id from private.bluff_options where session_id='+sqlLiteral(finalSid)+' and round_index=0 and is_truth');
  for(const page of players){await page.locator('[data-action="vote"][data-id="'+finalTruth+'"]').waitFor();await page.locator('[data-action="vote"][data-id="'+finalTruth+'"]').click();}
  await host.locator('[data-action="reveal"]').click();await host.getByRole('button',{name:'Endergebnis anzeigen',exact:true}).waitFor();

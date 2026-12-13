@@ -83,6 +83,14 @@ Auch die Spielleitung von „Dieselbe Antwort“ hat den Knopf „Beamer-Fenster
 
 Das Laptop-Fenster bleibt die Steuerung: Teams zuordnen, Einstellungen, Freigeben, Aufdecken per Klick auf den Namen, Punkte korrigieren und Spieler entfernen. Solange das Beamer-Fenster offen ist, ist es kompakter (kleinere Frage, keine Regeln). „Beamer schließen“ oder das Schließen des Beamer-Fensters stellt die gewohnte Ansicht wieder her. Die Verbindung der Fenster steckt in `apps/quiz-studio/beamer-link.js` und ist für weitere Partyspiele vorbereitet; die Darstellung in `apps/quiz-studio/beamer.css`. Kein SQL-Update nötig. `tests/same-beamer.browser.cjs` spielt eine Runde mit vier mobilen Teilnehmenden gegen die echten PostgreSQL-RPCs durch.
 
+## Quiz Studio: Blau, wer die Seite verlassen hat
+
+In allen sechs Spielen meldet die Teilnehmerseite, wenn sie nicht mehr sichtbar ist (andere App oder anderer Tab, Startbildschirm, gesperrter Bildschirm, am Laptop ein anderes Fenster im Vordergrund) und wenn sie wieder sichtbar ist. Solange eine Person weg ist, erscheint ihre Zeile blau, darüber die Legende „Blau: hat die … gerade verlassen“: im Quiz in der Rangliste der Spielleitung und im Beamer-Fenster, in den Partyspielen in der Rangliste bzw. bei „Dieselbe Antwort“ auf der Personenkachel (Spielleitung und Beamer-Fenster). Schülerinnen und Schüler sehen die Markierung nie. Gesendet wird nur bei einer Änderung.
+
+Grenzen: Ein zweites Gerät lässt sich nicht erkennen; geteilte Bildschirme auf Tablets gelten teils als sichtbar; Benachrichtigungen, Anrufe oder eine automatische Bildschirmsperre färben ebenfalls blau. Die Markierung ist ein Hinweis, kein Beweis.
+
+`supabase/quiz_presence.sql` (nach `quiz_teacher_answers.sql` und `player_kick.sql` einspielen) ergänzt für das Quiz die Spalte `away_at` und `away` im Lehrkraft-Zustand (`quiz_live_presence`), für die Partyspiele die private Tabelle `classroom_presence` mit `classroom_presence` (Teilnehmende, Token-Prüfung) und `classroom_presence_list` (nur Eigentümerin bzw. Eigentümer). Die Partyspiele nutzen `apps/quiz-studio/presence.js`. Tests: `tests/quiz-presence-db.sql`, Abschnitt in `tests/closer-db.sql`, `tests/presence.browser.cjs`, Prüfungen in `tests/closer.browser.cjs` und `tests/same-beamer.browser.cjs`.
+
 ## Live-Spielweisen im Quiz Studio
 
 Die Spielweise wird pro Frage im Editor gewählt: Klassisch, Buzzer oder Schnellantwort. Fehlende oder frühere „Standard übernehmen“-Einstellungen werden als klassisch behandelt. Beim Klick auf „Live mit Schülern“ wird direkt eine Wartelobby angelegt. Erst „Quiz starten“ zeigt die erste Frage und öffnet gleichzeitig die Antworten. „Weiter“ zeigt und öffnet jeweils die nächste Frage. Beim Zurückgehen bleiben bereits erfolgte Bewertungen und Zeitstempel erhalten.

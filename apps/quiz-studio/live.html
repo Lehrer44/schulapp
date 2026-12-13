@@ -70,7 +70,7 @@ h2{font-size:1.15rem;margin:0 0 12px;letter-spacing:-.02em}
 <link rel="stylesheet" href="play-modes.css?v=flat-1">
 <link rel="stylesheet" href="../../shared/live-sidebar.css">
 <link rel="stylesheet" href="theme.css?v=design-1">
-<link rel="stylesheet" href="flat.css?v=kick-1">
+<link rel="stylesheet" href="flat.css?v=away-1">
 <link rel="stylesheet" href="beamer.css?v=3">
 </head>
 <body data-studio="quiz" data-dashboard-view="live">
@@ -117,7 +117,8 @@ function leaderboardRows(){return serverLeaderboard;}
 function leaderboardMarkup(){
  const rows=leaderboardRows();
  if(!rows.length)return '<div class="board-status">Noch keine Schülerinnen oder Schüler beigetreten.</div>';
- return '<div class="ranking-list">'+rows.map((r,i)=>'<div class="rank-item '+(r.answered?'answered':'')+'" data-participant-id="'+esc(r.participant.id)+'"><span class="rank-num">'+(i+1)+'</span><span class="rank-name">'+esc(r.participant.name)+(r.answered?'<span class="visually-hidden"> · Antwort abgegeben</span>':'')+'</span><button type="button" class="kick-player" data-action="kick" data-id="'+esc(r.participant.id)+'" aria-label="'+esc(r.participant.name)+' entfernen" title="'+esc(r.participant.name)+' entfernen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg></button><span class="rank-score">'+(Math.round(r.score*100)/100).toLocaleString('de-DE')+' P</span></div>').join('')+'</div>';
+ // Blue rows (teacher views only): the person has left the quiz page right now.
+ return (rows.some(r=>r.away)?'<p class="away-legend"><span aria-hidden="true"></span>Blau: hat die Quiz-Seite gerade verlassen</p>':'')+'<div class="ranking-list">'+rows.map((r,i)=>'<div class="rank-item '+(r.answered?'answered':'')+(r.away?' away':'')+'" data-participant-id="'+esc(r.participant.id)+'"'+(r.away?' title="Hat die Quiz-Seite gerade verlassen"':'')+'><span class="rank-num">'+(i+1)+'</span><span class="rank-name">'+esc(r.participant.name)+(r.answered?'<span class="visually-hidden"> · Antwort abgegeben</span>':'')+(r.away?'<span class="visually-hidden"> · hat die Quiz-Seite gerade verlassen</span>':'')+'</span><button type="button" class="kick-player" data-action="kick" data-id="'+esc(r.participant.id)+'" aria-label="'+esc(r.participant.name)+' entfernen" title="'+esc(r.participant.name)+' entfernen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg></button><span class="rank-score">'+(Math.round(r.score*100)/100).toLocaleString('de-DE')+' P</span></div>').join('')+'</div>';
 }
 function joinUrl(){const u=new URL('../../join.html',location.href);u.search='';u.searchParams.set('code',session.join_code);u.searchParams.set('kind','quiz');return u.href;}
 const joinDialog=document.getElementById('joinDialog');
@@ -213,7 +214,7 @@ function beamerRanking(final){
  const rows=serverLeaderboard;
  if(!rows.length)return '<div class="board-status">Noch niemand beigetreten.</div>';
  const cols=rows.length>(final?24:28)?3:rows.length>(final?10:14)?2:1;
- return '<div class="ranking-list beamer-ranking" style="--cols:'+cols+';--rows:'+Math.ceil(rows.length/cols)+'">'+rows.map((r,i)=>'<div class="rank-item '+(!final&&r.answered?'answered':'')+'"><span class="rank-num">'+(final?1+rows.filter(o=>Number(o.score)>Number(r.score)).length:i+1)+'</span><span class="rank-name">'+esc(r.participant.name)+'</span><span class="rank-score">'+points(r.score)+' P</span></div>').join('')+'</div>';
+ return (!final&&rows.some(r=>r.away)?'<p class="away-legend"><span aria-hidden="true"></span>Blau: hat die Quiz-Seite gerade verlassen</p>':'')+'<div class="ranking-list beamer-ranking" style="--cols:'+cols+';--rows:'+Math.ceil(rows.length/cols)+'">'+rows.map((r,i)=>'<div class="rank-item '+(!final&&r.answered?'answered':'')+(!final&&r.away?' away':'')+'"><span class="rank-num">'+(final?1+rows.filter(o=>Number(o.score)>Number(r.score)).length:i+1)+'</span><span class="rank-name">'+esc(r.participant.name)+'</span><span class="rank-score">'+points(r.score)+' P</span></div>').join('')+'</div>';
 }
 function rankingColumns(final){const n=serverLeaderboard.length;return n>(final?24:28)?3:n>(final?10:14)?2:1;}
 // Buzzer and quick answer on the projector: who is called, never the answer text before it is judged.

@@ -701,3 +701,17 @@ body.yn-in-game #app .yn-lobby-score:has(>.kick-player){grid-template-columns:30
 body[data-studio="quiz"][data-dashboard-view="live"] #app .rank-item:has(>.kick-player){grid-template-columns:28px minmax(0,1fr) auto auto}
 body[data-game="same"] #app .same-person:has(>.kick-player){position:relative;padding-right:40px}
 body[data-game="same"] #app .same-person>.kick-player{position:absolute;top:4px;right:4px}
+
+/* Quiz, teacher views only: a participant who has left the quiz page right now (other app or tab, home
+   screen, locked screen) is blue until the page is visible again; the projector never shows it. */
+body[data-studio="quiz"][data-dashboard-view="live"] #app .rank-item.away{background:#2563eb;border-color:#2563eb;color:#fff}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .rank-item.away .rank-num{background:#fff;color:#2563eb}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .away-legend{display:flex;align-items:center;gap:8px;margin:0 0 10px;color:#2563eb;font-size:.85rem;font-weight:700}
+body[data-studio="quiz"][data-dashboard-view="live"] #app .away-legend span{flex:0 0 14px;width:14px;height:14px;border-radius:4px;background:#2563eb}
+/* Party games: the same blue for players who have left the game page right now (host ranking and roster,
+   which is also what the projector shows). */
+body[data-game] #app :is(.bluff-score,.yn-lobby-score,.same-person).away{background:#2563eb;border-color:#2563eb;color:#fff}
+body[data-game] #app .bluff-score.away>span:first-child{color:#fff}
+body[data-game] #app .away-legend{display:flex;align-items:center;gap:8px;margin:0 0 10px;color:#2563eb;font-size:.85rem;font-weight:700}
+body[data-game] #app .away-legend span{flex:0 0 14px;width:14px;height:14px;border-radius:4px;background:#2563eb}
+body[data-game] #app .beamer-stage .away-legend,body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .away-legend{font-size:calc(var(--u)*1.3*var(--fit));margin:0 0 calc(var(--u)*.8*var(--fit))}

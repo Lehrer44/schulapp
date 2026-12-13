@@ -61,7 +61,7 @@ h2{font-size:1.05rem;margin:0 0 12px}
 <link rel="stylesheet" href="../../shared/live-sidebar.css">
 <link rel="stylesheet" href="student-layout.css?v=flat-1">
 <link rel="stylesheet" href="theme.css?v=design-1">
-<link rel="stylesheet" href="flat.css?v=kick-1">
+<link rel="stylesheet" href="flat.css?v=away-1">
 </head>
 <body data-quiz-player>
 <div class="wrap">
@@ -104,11 +104,21 @@ async function rpc(name,args){
  catch(e){setConnectionStatus('error','Synchronisation mit Supabase fehlgeschlagen. '+(e.message||'Bitte erneut versuchen.'));throw e;}
  if(r.data&&r.data.ok===false)throw new Error(r.data.error||'Aktion fehlgeschlagen');return r.data;
 }
+// Tell the teacher while this page is hidden (other app or tab, home screen, locked screen). Only changes are
+// sent; the teacher's ranking shows the person in blue until the page is visible again.
+let presenceSent=null;
+function reportPresence(){
+ if(!sessionId||!participantId||!participantToken)return;
+ const away=document.visibilityState==='hidden';if(away===presenceSent)return;presenceSent=away;
+ db.rpc('quiz_live_presence',{p_session_id:sessionId,p_participant_id:participantId,p_token:participantToken,p_away:away}).then(r=>{if(r.error||r.data?.ok===false)presenceSent=null;},()=>{presenceSent=null;});
+}
+document.addEventListener('visibilitychange',reportPresence);
+window.addEventListener('pageshow',()=>{presenceSent=null;reportPresence();});
 async function join(code,name,existingId){
  joinCode=code;participantName=name;
  if(!participantToken)participantToken=newParticipantToken();saveStoredJoin();
  const r=await rpc('classroom_join',{p_kind:'quiz',p_join_code:code,p_name:name,p_token:participantToken,p_participant_id:existingId||null});
- sessionId=r.session_id;participantId=r.participant_id;saveStoredJoin();
+ sessionId=r.session_id;participantId=r.participant_id;saveStoredJoin();presenceSent=null;reportPresence();
  await refreshState(true);
  if(pollTimer)clearInterval(pollTimer);
  let polledAt=0;pollTimer=setInterval(()=>{const interval=studentState?.play_mode&&studentState.play_mode!=='classic'?500:1600;if(Date.now()-polledAt>=interval){polledAt=Date.now();refreshState(false);}},250);

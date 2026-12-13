@@ -17,6 +17,7 @@ create table private.rather_sessions(join_code text,phase text);
 -- player_kick.sql also redefines the other games' join functions; their tables are not part of this fixture.
 set check_function_bodies=off;
 \ir ../supabase/player_kick.sql
+\ir ../supabase/quiz_presence.sql
 set check_function_bodies=on;
 
 do $$declare u uuid:=gen_random_uuid();other uuid:=gen_random_uuid();sid uuid;sid2 uuid;ids bigint[];
