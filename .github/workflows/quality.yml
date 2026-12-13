@@ -77,12 +77,16 @@ jobs:
           node tests/quiz-layout.browser.cjs
           node tests/all-views.browser.cjs
           PGDATABASE=bluff_tests node tests/bluff.browser.cjs
+          GAME=bluff PGDATABASE=bluff_tests node tests/party-beamer.browser.cjs
           PGDATABASE=bluff_tests node tests/external-links.browser.cjs
           PGDATABASE=yesno_tests node tests/yesno.browser.cjs
+          GAME=yesno PGDATABASE=yesno_tests node tests/party-beamer.browser.cjs
           PGDATABASE=rather_tests node tests/rather.browser.cjs
+          GAME=rather PGDATABASE=rather_tests node tests/party-beamer.browser.cjs
           PGDATABASE=same_tests node tests/same.browser.cjs
           PGDATABASE=same_tests node tests/same-beamer.browser.cjs
           PGDATABASE=closer_tests node tests/closer.browser.cjs
+          GAME=closer PGDATABASE=closer_tests node tests/party-beamer.browser.cjs
           node tests/live-sidebar.browser.cjs
           node tests/layout.browser.cjs
           node tests/browser.test.cjs
@@ -118,6 +122,7 @@ jobs:
             test-results/modes-*.png
             test-results/beamer-*.png
             test-results/presence-*.png
+            test-results/party-beamer-*.png
           if-no-files-found: ignore
 
 

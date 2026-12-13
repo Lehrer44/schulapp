@@ -120,3 +120,65 @@ body[data-game] #app.same-presenter .same-person :is(.same-name,.same-answer){fo
 body[data-game] #app.same-presenter .same-person>button.same-name:not(.bluff-start-card):not(.bluff-clock-button){font-size:1.05rem;margin:-8px;padding:8px}
 body[data-game] #app button.beamer-toggle.is-on:not(.bluff-start-card):not(.bluff-clock-button){background:var(--flat-green);color:var(--flat-white)}
 @media(max-width:700px){body[data-game] #app button.beamer-toggle:not(.is-on){display:none}}
+
+/* Manipulation, Wer würde eher, Näher dran, Ja oder Nein on the projector: the same building blocks as the
+   teacher board, scaled with the window. */
+body[data-game] #app .beamer-stage .beamer-name.away{background:#2563eb}
+body[data-game] #app .beamer-stage .bluff-options{gap:calc(var(--u)*1*var(--fit))}
+body[data-game] #app .beamer-stage .bluff-option{padding:calc(var(--u)*1*var(--fit)) calc(var(--u)*1.4)}
+body[data-game] #app .beamer-stage .bluff-option h3{font-size:calc(var(--u)*2.2*var(--fit))}
+body[data-game] #app .beamer-stage .manipulation-option .bluff-authors{font-size:calc(var(--u)*1.5*var(--fit))}
+body[data-game] #app .beamer-stage :is(.bluff-voters,.manipulation-option .bluff-voter){font-size:calc(var(--u)*1.4*var(--fit))}
+body[data-game] #app .beamer-stage :is(.rather-choices,.rather-results){gap:calc(var(--u)*.8*var(--fit))}
+body[data-game] #app .beamer-stage .rather-name{font-size:calc(var(--u)*2*var(--fit))}
+body[data-game] #app .beamer-stage .rather-count{font-size:calc(var(--u)*1.7*var(--fit))}
+body[data-game] #app .beamer-stage .rather-voters{font-size:calc(var(--u)*1.4*var(--fit))}
+body[data-game] #app .beamer-stage .closer-unit-hint{margin:0;font-size:calc(var(--u)*1.5*var(--fit))}
+body[data-game] #app .beamer-stage .closer-answer{margin:0;font-size:calc(var(--u)*1.8*var(--fit))}
+body[data-game] #app .beamer-stage .closer-answer strong{font-size:calc(var(--u)*3.6*var(--fit))}
+body[data-game] #app .beamer-stage .closer-results{gap:calc(var(--u)*.6*var(--fit));margin:0}
+body[data-game] #app .beamer-stage .closer-result{min-height:0;padding:calc(var(--u)*.6*var(--fit)) calc(var(--u)*1.2);font-size:calc(var(--u)*1.7*var(--fit))}
+body[data-game] #app .beamer-stage .closer-target-label{font-size:calc(var(--u)*1.4*var(--fit))}
+body[data-game] #app .beamer-stage .closer-tick{font-size:calc(var(--u)*1.1*var(--fit))}
+body[data-game] #app .beamer-stage .beamer-yn-results{width:100%}
+body[data-game] #app .beamer-stage .yn-result-total{margin:calc(var(--u)*.8*var(--fit)) auto;font-size:calc(var(--u)*2*var(--fit))}
+body[data-game] #app .beamer-stage .yn-result-total .yn-total{font-size:calc(var(--u)*2.4*var(--fit));min-width:calc(var(--u)*4)}
+body[data-game] #app .beamer-stage .yn-results-main .yn-result-row{min-height:0;margin:calc(var(--u)*.5*var(--fit)) 0;font-size:calc(var(--u)*1.6*var(--fit))}
+body[data-game] #app .beamer-stage .yn-result-estimate{font-size:calc(var(--u)*1.3*var(--fit))}
+body[data-game] #app .beamer-stage .yn-lobby-score-list{gap:calc(var(--u)*.6*var(--fit))}
+body[data-game] #app .beamer-stage .yn-lobby-score{margin:0;padding:calc(var(--u)*.6*var(--fit)) calc(var(--u)*.9);font-size:calc(var(--u)*1.6*var(--fit))}
+/* Compact control view while the projector window is open. */
+body[data-game] #app.game-presenter :is(.bluff-question,.yn-question){font-size:1.2rem;line-height:1.35}
+/* Manipulation reveal on the projector: author badges and voters scale with the window; voters wrap in a row. */
+body[data-game] #app .beamer-stage .manipulation-option{min-height:0}
+body[data-game] #app .beamer-stage .manipulation-option .bluff-option-answer{gap:calc(var(--u)*.4*var(--fit))}
+body[data-game] #app .beamer-stage .manipulation-option .bluff-author{min-height:0;padding:calc(var(--u)*.2*var(--fit)) calc(var(--u)*.9*var(--fit));font-size:calc(var(--u)*1.3*var(--fit))}
+body[data-game] #app .beamer-stage .manipulation-option .bluff-author .bluff-person-name{line-height:1.4}
+body[data-game] #app .beamer-stage .manipulation-option .bluff-voter-list{flex-direction:row;flex-wrap:wrap;gap:calc(var(--u)*.2*var(--fit)) calc(var(--u)*1*var(--fit))}
+body[data-game] #app .beamer-stage .manipulation-option .bluff-voter{font-size:calc(var(--u)*1.3*var(--fit));line-height:1.35}
+body[data-game] #app .beamer-stage .bluff-option .bluff-voters{padding-left:calc(var(--u)*1)}
+/* Long lists on the projector: two columns once they grow (three for very long final rankings), and fixed
+   heights, paddings and circles scale with the window, so 15 to 30 players still fit without scrolling. */
+body[data-game] #app .beamer-stage :is(.rather-results,.rather-choices,.closer-results):has(> :nth-child(9)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:calc(var(--u)*1.2)}
+body[data-game] #app .beamer-stage .beamer-yn-results>div:last-child:has(> :nth-child(9)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:calc(var(--u)*1.2)}
+body[data-game] #app .beamer-stage :is(.rather-result,.rather-choice){min-height:0}
+body[data-game] #app .beamer-stage .rather-results .rather-result-row:not(.bluff-start-card):not(.bluff-clock-button){min-height:0;gap:calc(var(--u)*1);padding:calc(var(--u)*.7*var(--fit)) calc(var(--u)*1.1)}
+body[data-game] #app .beamer-stage .rather-choice{padding:calc(var(--u)*.7*var(--fit)) calc(var(--u)*1.1)}
+body[data-game] #app .beamer-stage .yn-results-main .yn-result-row{min-height:0;grid-template-columns:minmax(0,1.4fr) auto auto auto;gap:calc(var(--u)*.8);padding:calc(var(--u)*.5*var(--fit)) calc(var(--u)*1)}
+body[data-game] #app .beamer-stage .yn-estimate-chip{min-width:calc(var(--u)*2.6*var(--fit));min-height:calc(var(--u)*2.6*var(--fit));font-size:calc(var(--u)*1.4*var(--fit))}
+body[data-game] #app .beamer-stage .yn-result-total .yn-total{min-height:0;padding:calc(var(--u)*.2*var(--fit)) calc(var(--u)*.6)}
+body[data-game] #app .beamer-stage .same-beamer-final :is(.bluff-stack,.yn-lobby-score-list):has(> :nth-child(11)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:calc(var(--u)*1.4)}
+body[data-game] #app .beamer-stage .same-beamer-final :is(.bluff-stack,.yn-lobby-score-list):has(> :nth-child(25)){grid-template-columns:repeat(3,minmax(0,1fr))}
+body[data-game] #app .beamer-stage .same-beamer-final .bluff-final-ranking .bluff-score{min-height:0;padding:calc(var(--u)*.6*var(--fit)) calc(var(--u)*1.1);font-size:calc(var(--u)*1.8*var(--fit))}
+body[data-game] #app .beamer-stage .same-beamer-final .bluff-final-ranking .bluff-score>span:first-child{width:calc(var(--u)*2.8*var(--fit));min-width:calc(var(--u)*2.8*var(--fit));height:calc(var(--u)*2.8*var(--fit));font-size:calc(var(--u)*1.3*var(--fit))}
+body[data-game] #app .beamer-stage .same-beamer-final .yn-lobby-score{padding:calc(var(--u)*.6*var(--fit)) calc(var(--u)*1.1);font-size:calc(var(--u)*1.8*var(--fit))}
+body[data-game] #app .beamer-stage .same-beamer-final .bluff-final-ranking{width:100%}
+/* Areas in the projector column keep their own height (the number line consists of positioned markers only). */
+.beamer-stage .beamer-main>*{flex:none}
+.beamer-stage .beamer-main>.beamer-count{flex:none;margin-top:auto}
+body[data-game] #app .beamer-stage .closer-line{height:calc(var(--u)*7*var(--fit));margin:calc(var(--u)*1.4*var(--fit)) calc(var(--u)*1.5) calc(var(--u)*.6*var(--fit))}
+body[data-game] #app .beamer-stage .closer-line{height:calc(var(--u)*8*var(--fit));margin-bottom:calc(var(--u)*2.2*var(--fit))}
+body[data-game] #app .beamer-stage :is(.closer-axis,.closer-dot){top:60%}
+body[data-game] #app .beamer-stage .closer-dot{width:calc(var(--u)*1.3*var(--fit));height:calc(var(--u)*1.3*var(--fit))}
+body[data-game] #app .beamer-stage .closer-target{top:30%;height:60%;width:calc(var(--u)*.5)}
+body[data-game] #app .beamer-stage .closer-tick{top:80%}

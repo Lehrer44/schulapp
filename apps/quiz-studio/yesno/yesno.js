@@ -7,6 +7,8 @@
  let state=null,room=params.get('session'),credentials=null,channel=null,poll=null,tick=null,refreshBusy=false,refreshAgain=false,actionBusy=false,signature='',serverOffset=0;
  let draftRound=null,draftAnswer=null,draftEstimate=null,questions=[],editing=null;
  // Blue rows while a player has left the game page (teacher ranking and projector only).
+ // Optional projector window: live.html?view=beamer shows the game without controls; the teacher window stays the control view.
+ const BEAMER=isHost&&params.get('view')==='beamer';let beamerLink=null;
  let awayIds=new Set();const presence=mode==='student'&&window.QuizPresence?QuizPresence.player({client,kind:'yesno',ids:()=>room&&credentials?.player?{session:room,player:credentials.player,token:credentials.token}:null}):null;
  function say(text,success=false){notice.textContent=text;notice.classList.toggle('yn-success',success);}
  function header(title,actions=''){return '<header class="studio-header"><div class="studio-identity"><span class="studio-icon" aria-hidden="true">⧉</span><div><h1 class="studio-title">Ja oder <span>Nein</span></h1><p class="studio-subtitle">'+esc(title)+'</p></div></div><div class="studio-actions">'+actions+'<a class="studio-home" href="../../../index.html" title="Zum Hauptdashboard" aria-label="Zum Hauptdashboard"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h5v-5.5h3V20h5V9.5"/></svg></a></div></header>';}
@@ -72,7 +74,7 @@
   return '<div class="yn-result-total"><span>Ja:</span><strong class="yn-total">'+state.yes_count+'</strong></div><div>'+state.results.map(r=>'<div class="yn-result-row"><strong class="yn-result-name">'+esc(r.name)+'</strong><span class="yn-result-estimate">Tipp <span class="yn-estimate-chip">'+(r.estimate===null?'–':r.estimate)+'</span></span><span class="yn-result-answer">'+(state.reveal_answers&&typeof r.answer==='boolean'?'<span class="yn-revealed-answer '+(r.answer?'is-yes':'is-no')+'">'+(r.answer?'Ja':'Nein')+'</span>':'')+'</span><span class="yn-points">+'+r.points+'P</span></div>').join('')+'</div>';
  }
  const kickIcon='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>';
- function kickButton(p){return isHost?'<button type="button" class="kick-player" data-kick="'+esc(p.id)+'" aria-label="'+esc(p.name)+' entfernen" title="'+esc(p.name)+' entfernen">'+kickIcon+'</button>':'';}
+ function kickButton(p){return isHost&&!BEAMER?'<button type="button" class="kick-player" data-kick="'+esc(p.id)+'" aria-label="'+esc(p.name)+' entfernen" title="'+esc(p.name)+' entfernen">'+kickIcon+'</button>':'';}
  async function kickPlayer(id){if(actionBusy||!room)return;actionBusy=true;say('');try{await call('classroom_kick_player',{p_kind:'yesno',p_session_id:room,p_player_id:id});}catch(err){say(error(err));}finally{actionBusy=false;signature='';await refresh();}}
  app.addEventListener('click',e=>{const b=isHost&&e.target.closest('[data-kick]');if(b)kickPlayer(b.dataset.kick);});
  function scoreboard(final=false){
@@ -87,19 +89,32 @@
  function gameHeader(actions){return isHost?'<header class="studio-header"><div class="studio-identity"><span class="studio-icon" aria-hidden="true">⧉</span><h1 class="studio-title">Ja oder <span>Nein</span></h1></div><div class="studio-actions">'+actions+'<a class="studio-home" href="../../../index.html" title="Zum Hauptdashboard" aria-label="Zum Hauptdashboard"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 9.5V20h5v-5.5h3V20h5V9.5"/></svg></a></div></header>':'';}
  function renderLobby(){
   const allReady=state.players.length>=2&&state.players.every(p=>p.ready);
-  const heading=gameHeader('<button data-action="participation">Teilnahme</button><button class="yn-lobby-end" data-action="end">Beenden</button>');
+  const heading=gameHeader('<button data-action="participation">Teilnahme</button>'+(window.QuizBeamer?QuizBeamer.button(presenter()):'')+'<button class="yn-lobby-end" data-action="end">Beenden</button>');
   const main=isHost?'<div class="yn-lobby-main"><button type="button" class="panel yn-lobby-start" data-action="start" '+(!allReady?'disabled':'')+'>Spiel starten</button><section class="panel yn-lobby-rules"><h2>Punkte sammeln</h2>'+rules()+'</section></div>':'<section class="panel yn-lobby-rules"><h2>Wartelobby</h2><p>Du bist dabei. Die Spielleitung gibt gleich die erste Frage frei.</p>'+rules()+'</section>';
   app.innerHTML=heading+'<div class="yn-lobby-grid'+(!isHost?' yn-lobby-player':'')+'">'+main+'<aside class="'+(isHost?'live-sidebar':'yn-lobby-standings')+'" '+(isHost?'tabindex="0" ':'')+'aria-label="Rangliste">'+scoreboard()+'</aside></div>';
   app.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>gameAction(b.dataset.action));
  }
+ function presenter(){return isHost&&!BEAMER&&!!beamerLink?.isOpen();}
+ function beamerMain(){
+  const s=state,q=s.phase==='question';let m='<div class="beamer-top"><span>Runde '+(s.round_index+1)+' von '+s.round_count+'</span>'+(q?'<span class="beamer-timer" id="ynCountdown" aria-hidden="true"></span>':'')+'<span></span></div><h1 class="beamer-question-text">'+esc(s.question)+'</h1>';
+  m+=q?'<p class="beamer-count">'+s.players.filter(p=>p.submitted).length+' von '+s.players.length+' haben geantwortet</p>':'<div class="yn-results-main beamer-yn-results">'+results()+'</div>';
+  return m;
+ }
+ // Projector view: what the teacher board shows, without controls (lobby with QR code and names, round, final ranking).
+ function renderBeamer(){
+  const s=state,B=window.QuizBeamer,away=s.players.some(p=>awayIds.has(p.id))?QuizPresence.legend:'';document.title='Beamer · Ja oder Nein · Quiz Studio';document.body.classList.add('yn-in-game');
+  const markup=s.phase==='lobby'?B.lobby({title:'Ja oder Nein',code:s.join_code,url:joinLink(),names:s.players.map(p=>({name:p.name,away:awayIds.has(p.id)}))}):['finished','ended'].includes(s.phase)?B.final({title:'Ja oder Nein',ranking:scoreboard(true)}):B.round({main:beamerMain(),ranking:away+scoreboard(true)});
+  B.show(app,beamerLink,markup,joinLink());updateClock();
+ }
  function renderGame(){
+  if(BEAMER){renderBeamer();return;}app.classList.toggle('game-presenter',presenter());
   document.body.classList.add('yn-in-game');
   document.body.classList.toggle('yn-in-lobby',state.phase==='lobby');
   document.body.classList.toggle('yn-in-final',['finished','ended'].includes(state.phase));
   if(state.phase==='lobby'){renderLobby();return;}
   if(draftRound!==state.round_index){draftRound=state.round_index;draftAnswer=null;draftEstimate=null;}
   if(state.own_answer){draftAnswer=state.own_answer.answer;draftEstimate=state.own_answer.estimate;}
-  const phase=state.phase,terminal=['finished','ended'].includes(phase),actions=!terminal?'<button class="yn-lobby-end" data-action="end">Beenden</button>':'<a class="btn" href="../index.html">Quiz Studio</a>';
+  const phase=state.phase,terminal=['finished','ended'].includes(phase),actions=(window.QuizBeamer?QuizBeamer.button(presenter()):'')+(!terminal?'<button class="yn-lobby-end" data-action="end">Beenden</button>':'<a class="btn" href="../index.html">Quiz Studio</a>');
   if(terminal){
    app.innerHTML=gameHeader(actions)+'<section class="panel"><h2 class="yn-final-title">Endplatzierung</h2><div class="yn-final-ranking">'+scoreboard(true)+'</div></section>';
    app.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>gameAction(b.dataset.action));return;
@@ -136,7 +151,9 @@
   };
  }
  async function gameAction(action){
-  if(action==='participation'){participation();return;}if(actionBusy)return;
+  if(action==='participation'){participation();return;}
+  if(action==='beamer'){if(!await beamerLink?.open(beamerLink.url()))say('Das Beamer-Fenster wurde vom Browser blockiert. Bitte Pop-ups für diese Seite erlauben.');return;}
+  if(action==='beamer-close'){beamerLink?.close();return;}if(actionBusy)return;
   if(action==='end'&&!confirm('Spiel beenden? Die laufende Runde erhält keine Punkte.'))return;
   actionBusy=true;app.querySelectorAll('button[data-action]').forEach(b=>b.disabled=true);say('');
   try{
@@ -160,7 +177,7 @@
    }
    if(state&&(data.phase!==state.phase||data.round_index!==state.round_index))say('');
    serverOffset=Date.parse(data.server_now)-(started+Date.now())/2;state=data;
-   const next=[data.session_id,data.revision,data.phase,data.round_index,data.can_evaluate,data.reveal_answers,[...awayIds].sort().join(',')].join(':');if(next!==signature){signature=next;renderGame();}
+   const next=[data.session_id,data.revision,data.phase,data.round_index,data.can_evaluate,data.reveal_answers,[...awayIds].sort().join(',')].join(':');if(next!==signature){signature=next;renderGame();if(!BEAMER)beamerLink?.refresh();}
    setConnectionStatus('ready',['lobby','finished','ended'].includes(data.phase)?'Mit Supabase verbunden':'Verbunden · Spielstand aktualisiert.');
   }catch(err){
    setConnectionStatus('error','Verbindung unterbrochen. Wir versuchen es automatisch erneut.');
@@ -184,7 +201,7 @@
  (async()=>{
   try{
    if(mode==='library'){if(await requireTeacher())await loadQuestions();}
-   else if(isHost){if(!await requireTeacher())return;if(!room)throw Error('Wähle zuerst ein Spiel im Quiz Studio.');await refresh();connect();}
+   else if(isHost){if(!await requireTeacher())return;if(!room)throw Error('Wähle zuerst ein Spiel im Quiz Studio.');beamerLink=window.QuizBeamer?.create({session:room,beamer:BEAMER,onChange:()=>{signature='';if(state)renderGame();},onRefresh:()=>{signature='';refresh();}})||null;await refresh();connect();}
    else{
     const code=(params.get('code')||'').toUpperCase();credentials=readCredentials(code);
     if(credentials?.session&&credentials?.player){room=credentials.session;await refresh();if(room)connect();}else renderJoin();
