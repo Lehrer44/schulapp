@@ -56,3 +56,4 @@
 .beamer-main .closer-map.is-beamer{flex:1 1 auto;height:auto;min-height:calc(var(--u,1vh)*18)}
 .beamer-main .closer-map-legend{margin:0;font-size:calc(var(--u)*1.3*var(--fit))}
 .beamer-main .closer-results{margin:0}
+.closer-radius{max-width:180px}
