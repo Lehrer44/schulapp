@@ -65,6 +65,9 @@ jobs:
           createdb closer_tests
           PGDATABASE=closer_tests psql -v ON_ERROR_STOP=1 -f tests/closer-db.sql
           PGDATABASE=closer_tests node tests/closer-concurrency.cjs
+          createdb closer_maps_tests
+          PGDATABASE=closer_maps_tests psql -v ON_ERROR_STOP=1 -f tests/closer-db.sql
+          PGDATABASE=closer_maps_tests psql -v ON_ERROR_STOP=1 -f tests/closer-maps-db.sql
           createdb survey_tests
           PGDATABASE=survey_tests psql -v ON_ERROR_STOP=1 -f tests/survey-session-db.sql
       - name: Testbrowser vorbereiten
@@ -87,6 +90,7 @@ jobs:
           PGDATABASE=same_tests node tests/same-beamer.browser.cjs
           PGDATABASE=closer_tests node tests/closer.browser.cjs
           GAME=closer PGDATABASE=closer_tests node tests/party-beamer.browser.cjs
+          PGDATABASE=closer_maps_tests node tests/closer-maps.browser.cjs
           node tests/live-sidebar.browser.cjs
           node tests/layout.browser.cjs
           node tests/browser.test.cjs

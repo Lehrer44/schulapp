@@ -183,6 +183,16 @@ Ein Schätzspiel mit Zahlen als Antwort, zum Beispiel „Wie hoch ist der Kölne
 
 **Prüfung:** `tests/closer-db.sql` ausschließlich in einer eigenen leeren Testdatenbank ausführen; der Test prüft Katalog, Eingaben, Besitzrechte, Geheimhaltung, änderbare Tipps, Wertung mit Gleichstand, negative und Kommazahlen, Runden und Berechtigungen. `tests/closer-concurrency.cjs` prüft gleichzeitige Tipps und doppeltes Auflösen. `tests/closer.browser.cjs` spielt Kachel, Katalog, gespeicherte und zufällige Spiele, QR-Beitritt und zwei Runden mit drei mobilen Teilnehmern gegen PostgreSQL durch.
 
+### Kartenfragen („Wo liegt …?“)
+
+Im Fragenkatalog lässt sich bei „Art der Frage“ statt „Zahl schätzen“ auch „Ort auf der Karte“ wählen. Die Schülerinnen und Schüler sehen dann eine Karte nur mit Länderumrissen und Küsten – ohne Länder-, Städte- oder Straßennamen –, zoomen wie gewohnt (zwei Finger, Mausrad oder +/−) und tippen den Ort an; mit „Tipp abgeben“ wird der Punkt gespeichert und bleibt bis zur Auflösung änderbar. Gewertet wird die Entfernung in Kilometern (Luftlinie): kürzeste Entfernung 3 Punkte, dann 2 und 1, wie bei Zahlenfragen. Nach dem Auflösen zeigen Laptop, Handys und Beamer-Fenster die Karte mit dem gesuchten Ort (rot), allen Tipps und den Entfernungen. Zahl- und Kartenfragen lassen sich in einem Spiel mischen.
+
+**Ort festlegen:** entweder Koordinaten einfügen – in Google Maps mit der rechten Maustaste auf den Ort klicken, die Zahlen oben im Menü (z. B. `52.52, 13.405`) anklicken und ins Feld „Koordinaten“ einfügen; auch `52,52; 13,405` oder `33.87 S, 151.21 E` werden erkannt – oder in der Karte des Editors hineinzoomen und auf den Ort klicken. „Aktuellen Ausschnitt als Start verwenden“ legt fest, welchen Kartenausschnitt die Schüler zu Beginn sehen (sonst die ganze Welt). Zehn Startfragen (Berlin, Paris, Rom, Madrid, Hamburg, Bodensee, Kairo, New York, Sydney, Mount Everest) werden einmalig ergänzt.
+
+**Datenschutz/Technik:** Es werden keine Kartendienste oder Kachelserver aufgerufen. Die Umrisse (Natural Earth, gemeinfrei, über `world-atlas` 1:50 Mio.), Leaflet 1.9.4 und topojson-client 3.1.0 liegen unter `apps/quiz-studio/vendor/` (Lizenzen daneben). Ort und Entfernungen werden erst beim Auflösen an die Geräte geschickt.
+
+**Einrichtung:** `supabase/closer_maps.sql` nach `supabase/closer.sql` (und den übrigen Skripten) im SQL Editor ausführen; das Skript ist erneut ausführbar. **Prüfung:** `tests/closer-maps-db.sql` (nach `tests/closer-db.sql` in einer eigenen Testdatenbank) und `tests/closer-maps.browser.cjs`.
+
 ## Externe Links
 
 Die Dashboard-Kachel „Externe Links“ speichert persönliche Links über „Link hinzufügen“ mit Name und HTTP-/HTTPS-Adresse. Jede Zeile enthält den Namen, einen „Öffnen“-Button für einen neuen Tab und ein Papierkorb-Symbol zum Löschen. Die Links werden in Supabase im jeweiligen Lehrkraftkonto gespeichert. `supabase/external_links.sql` legt die Tabelle und RLS-Regeln für eigene Einträge an. Anonyme Spieler erhalten keinen Lese- oder Schreibzugriff. Beim Abmelden werden die angezeigten Zeilen entfernt.
