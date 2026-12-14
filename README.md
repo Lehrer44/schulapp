@@ -191,7 +191,14 @@ Im Fragenkatalog lässt sich bei „Art der Frage“ statt „Zahl schätzen“ 
 
 **Datenschutz/Technik:** Es werden keine Kartendienste oder Kachelserver aufgerufen. Die Umrisse (Natural Earth, gemeinfrei, über `world-atlas` 1:50 Mio.), Leaflet 1.9.4 und topojson-client 3.1.0 liegen unter `apps/quiz-studio/vendor/` (Lizenzen daneben). Ort und Entfernungen werden erst beim Auflösen an die Geräte geschickt.
 
-**Einrichtung:** `supabase/closer_maps.sql` nach `supabase/closer.sql` (und den übrigen Skripten) im SQL Editor ausführen; das Skript ist erneut ausführbar. **Prüfung:** `tests/closer-maps-db.sql` (nach `tests/closer-db.sql` in einer eigenen Testdatenbank) und `tests/closer-maps.browser.cjs`.
+**Was zählt als richtig?** Für Kartenfragen gibt es drei Varianten:
+- *Genau dieser Ort:* der nächste Tipp gewinnt (Entfernung zum Punkt).
+- *Ort mit Umkreis* (1–5000 km): alles innerhalb des Kreises zählt als genau getroffen (0 km), außerhalb die Entfernung bis zum Kreis – für Regionen, Gebirge oder Seen („Wo liegen die Alpen?“).
+- *Ein ganzes Land:* im Editor auf das Land klicken (oder Koordinaten eines Orts darin einfügen); jeder Tipp im Land zählt als genau getroffen, außerhalb die Entfernung zur nächsten Grenze („Wo liegt Deutschland?“). Der Ländername stammt aus den Kartendaten (Englisch, z. B. „Germany“).
+
+Treffer haben 0 km und teilen sich Platz 1 (alle 3 Punkte); der nächste Tipp danach ist Dritter (1 Punkt). Bei der Auflösung wird der Kreis bzw. das Land rot gefüllt. Der Umriss des Landes wird mit der Frage gespeichert; die Entfernung berechnet der Server (`private.closer_area_distance`), vor der Auflösung erhält niemand Land, Kreis oder Ort.
+
+**Einrichtung:** `supabase/closer_maps.sql` nach `supabase/closer.sql` (und den übrigen Skripten) im SQL Editor ausführen; das Skript ist erneut ausführbar. Danach `supabase/closer_regions.sql` (Umkreis und Länder) ausführen; ebenfalls erneut ausführbar. **Prüfung:** `tests/closer-maps-db.sql` und `tests/closer-regions-db.sql` (nach `tests/closer-db.sql` in einer eigenen Testdatenbank) sowie `tests/closer-maps.browser.cjs`.
 
 ## Externe Links
 

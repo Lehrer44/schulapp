@@ -68,6 +68,7 @@ jobs:
           createdb closer_maps_tests
           PGDATABASE=closer_maps_tests psql -v ON_ERROR_STOP=1 -f tests/closer-db.sql
           PGDATABASE=closer_maps_tests psql -v ON_ERROR_STOP=1 -f tests/closer-maps-db.sql
+          PGDATABASE=closer_maps_tests psql -v ON_ERROR_STOP=1 -f tests/closer-regions-db.sql
           createdb survey_tests
           PGDATABASE=survey_tests psql -v ON_ERROR_STOP=1 -f tests/survey-session-db.sql
       - name: Testbrowser vorbereiten

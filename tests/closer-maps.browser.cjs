@@ -2,7 +2,7 @@
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict'),{execFileSync}=require('node:child_process');
 const {chromium}=require('playwright'),root=path.resolve(__dirname,'..'),output=path.join(root,'test-results');fs.mkdirSync(output,{recursive:true});
 const teacher='11111111-1111-4111-8111-111111111111',lit=s=>"'"+String(s).replace(/'/g,"''")+"'";
-const signatures={closer_question_list:[],closer_question_save:['p_id','p_question','p_answer','p_unit'],closer_question_delete:['p_id'],closer_quiz_list:[],closer_quiz_save:['p_id','p_name','p_question_ids'],closer_quiz_delete:['p_id'],closer_quiz_start:['p_id'],closer_create:['p_round_count','p_question_ids'],closer_join:['p_code','p_name','p_token'],closer_host_state:['p_session_id'],closer_player_state:['p_session_id','p_player_id','p_token'],closer_host_action:['p_session_id','p_round','p_phase','p_action'],closer_guess:['p_session_id','p_player_id','p_token','p_round','p_value'],closer_map_question_save:['p_id','p_question','p_lat','p_lng','p_view'],closer_map_guess:['p_session_id','p_player_id','p_token','p_round','p_lat','p_lng'],classroom_resolve_code:['p_join_code','p_kind_hint'],classroom_kick_player:['p_kind','p_session_id','p_player_id'],classroom_presence:['p_kind','p_session_id','p_player_id','p_token','p_away'],classroom_presence_list:['p_kind','p_session_id']};
+const signatures={closer_question_list:[],closer_question_save:['p_id','p_question','p_answer','p_unit'],closer_question_delete:['p_id'],closer_quiz_list:[],closer_quiz_save:['p_id','p_name','p_question_ids'],closer_quiz_delete:['p_id'],closer_quiz_start:['p_id'],closer_create:['p_round_count','p_question_ids'],closer_join:['p_code','p_name','p_token'],closer_host_state:['p_session_id'],closer_player_state:['p_session_id','p_player_id','p_token'],closer_host_action:['p_session_id','p_round','p_phase','p_action'],closer_guess:['p_session_id','p_player_id','p_token','p_round','p_value'],closer_map_question_save:['p_id','p_question','p_lat','p_lng','p_view','p_area'],closer_map_guess:['p_session_id','p_player_id','p_token','p_round','p_lat','p_lng'],classroom_resolve_code:['p_join_code','p_kind_hint'],classroom_kick_player:['p_kind','p_session_id','p_player_id'],classroom_presence:['p_kind','p_session_id','p_player_id','p_token','p_away'],classroom_presence_list:['p_kind','p_session_id']};
 const participant=new Set(['classroom_presence','closer_join','closer_player_state','closer_guess','closer_map_guess','classroom_resolve_code']);
 function value(v){if(v==null)return 'null';if(Array.isArray(v))return 'array['+v.map(Number).join(',')+']::bigint[]';if(typeof v==='object')return lit(JSON.stringify(v))+'::jsonb';return typeof v==='number'?String(v):lit(v);}
 let serial=Promise.resolve();
@@ -49,9 +49,27 @@ async function rpc(name,args,host){
   assert.deepEqual([saved.kind,saved.lat,saved.lng],['map',48.13715,11.57612]);assert(Math.abs(saved.view.lat-48.137)<0.01&&saved.view.zoom>=5,'Start view saved');
   await host.locator('.collection-row').filter({hasText:'Wo liegt München?'}).locator('[data-action="edit-question"]').click();
   assert(await host.getByLabel('Ort auf der Karte').isChecked());assert.equal(await host.locator('#questionPlace').inputValue(),'48.13715, 11.57612');await host.locator('[data-action="cancel-edit"]').click();
-  // Game: the new map question, then a number question.
+  // A whole country: coordinates of a place inside select the country, every tap inside counts as a hit.
+  await host.locator('[data-action="new-question"]').click();await host.locator('#questionText').fill('Wo liegt Deutschland?');await host.getByLabel('Ort auf der Karte').check();
+  await host.getByLabel('Ein ganzes Land').check();await host.getByText(/^Jeder Tipp im Land zählt als genau getroffen/).waitFor();
+  await host.locator('#questionForm [type="submit"]').click();await host.getByText('Bitte wähle ein Land auf der Karte bzw. einen Umkreis zwischen 1 und 5000 km.',{exact:true}).waitFor();
+  await host.locator('#questionPlace').fill('51.31, 9.48');await host.getByText('✓ Gewähltes Land: Germany',{exact:true}).waitFor();
+  await host.locator('[data-action="use-view"]').click();await shot(host,'editor-country');
+  await host.locator('#questionForm [type="submit"]').click();await host.locator('.collection-row').filter({hasText:'Wo liegt Deutschland?'}).getByText('Land: Germany').waitFor();
+  assert.equal(sql("select area->>'id'||':'||jsonb_array_length(area->'rings')::text||':'||(lat between 47 and 55)::text from private.closer_questions where question='Wo liegt Deutschland?'"),'276:6:true');
+  // A place with a radius (regions, mountains, lakes).
+  await host.locator('[data-action="new-question"]').click();await host.locator('#questionText').fill('Wo liegen die Alpen?');await host.getByLabel('Ort auf der Karte').check();
+  await host.getByLabel('Ort mit Umkreis').check();await host.locator('#questionRadius').fill('300');await host.locator('#questionPlace').fill('46.5, 10.5');
+  await host.getByText('✓ Gesuchter Ort: 46,5° N, 10,5° O · Umkreis 300 km',{exact:true}).waitFor();await host.waitForFunction(()=>document.querySelector('#editorMap path.leaflet-interactive,#editorMap .leaflet-overlay-pane canvas'));
+  await host.locator('#questionForm [type="submit"]').click();await host.locator('.collection-row').filter({hasText:'Wo liegen die Alpen?'}).getByText('Umkreis: 300 km um 46,5° N, 10,5° O').waitFor();
+  // Editing keeps the area choice.
+  await host.locator('.collection-row').filter({hasText:'Wo liegt Deutschland?'}).locator('[data-action="edit-question"]').click();
+  assert(await host.getByLabel('Ein ganzes Land').isChecked());await host.getByText('✓ Gewähltes Land: Germany',{exact:true}).waitFor();await host.locator('[data-action="cancel-edit"]').click();
+  await host.locator('.collection-row').filter({hasText:'Wo liegen die Alpen?'}).locator('[data-action="edit-question"]').click();
+  assert(await host.getByLabel('Ort mit Umkreis').isChecked());assert.equal(await host.locator('#questionRadius').inputValue(),'300');await host.locator('[data-action="cancel-edit"]').click();
+  // Game: the new map question, Germany, then a number question.
   const ids=sql("select string_agg(id::text,',' order by kind) from private.closer_questions where owner_id='11111111-1111-4111-8111-111111111111' and (question='Wo liegt München?' or id=(select min(id) from private.closer_questions where kind='number' and owner_id='11111111-1111-4111-8111-111111111111'))").split(',').map(Number);
-  const game=await rpc('closer_create',{p_round_count:2,p_question_ids:[ids[0],ids[1]]},true);assert(game.ok,JSON.stringify(game));
+  const germany=Number(sql("select id from private.closer_questions where question='Wo liegt Deutschland?'"));const game=await rpc('closer_create',{p_round_count:3,p_question_ids:[ids[0],germany,ids[1]]},true);assert(game.ok,JSON.stringify(game));
   await host.goto(base+'/apps/quiz-studio/closer/live.html?session='+game.session_id);await host.locator('.bluff-start-card').waitFor();
   const code=JSON.parse(sql('select json_build_object(\'c\',join_code) from private.closer_sessions where id='+lit(game.session_id))).c;
   const players=[];
@@ -88,9 +106,21 @@ async function rpc(name,args,host){
   await beamer.locator('.closer-map.is-beamer .closer-pin.is-target').waitFor();
   const fits=await beamer.evaluate(()=>{const m=document.querySelector('.closer-map.is-beamer').getBoundingClientRect(),r=document.querySelector('.beamer-main .closer-results').getBoundingClientRect();return m.height>150&&r.bottom<=innerHeight+1&&document.documentElement.scrollHeight<=innerHeight+1;});assert(fits,'Beamer shows map and results without scrolling');
   await beamer.screenshot({path:path.join(output,'closer-map-beamer.png')});
+  // Germany: taps inside count as hits and share the first place; the country is filled at the reveal.
+  await host.locator('[data-action="next"]').click();for(const p of players){await p.locator('#sendPoint').waitFor();await p.locator('.closer-map.leaflet-container').waitFor();}
+  for(const p of players)await p.waitForFunction(()=>document.querySelector('.closer-map .leaflet-overlay-pane canvas'));
+  await tap(players[0],0);await players[0].locator('#sendPoint').click();await players[0].getByText('✓ Dein Tipp ist gespeichert · bis zur Auflösung änderbar.',{exact:true}).waitFor();
+  await tap(players[1],30);await players[1].locator('#sendPoint').click();await players[1].getByText('✓ Dein Tipp ist gespeichert · bis zur Auflösung änderbar.',{exact:true}).waitFor();
+  assert(await players[0].evaluate(()=>!JSON.stringify(window.__payloads.filter(x=>x.payload.data?.phase==='guess')).includes('Germany')),'The country stays hidden');
+  await host.waitForFunction(()=>window.__payloads.some(x=>x.name==='closer_host_state'&&x.payload.data?.round_index===1&&x.payload.data.players.filter(p=>p.guessed).length===2));
+  await host.locator('[data-action="reveal"]').click();await host.locator('.closer-map[data-area="country"]').waitFor();
+  assert.equal(await host.locator('.closer-map-legend').innerText().then(t=>t.includes('Gesuchtes Land')),true);
+  assert.deepEqual(await host.locator('.closer-result-distance').allTextContents(),['im Land','im Land']);assert.deepEqual(await host.locator('.closer-result-points').allTextContents(),['+3 P','+3 P']);
+  assert.equal(await host.locator('.closer-map .closer-pin.is-target').count(),0,'The filled country replaces the place pin');
+  await shot(host,'reveal-country');await beamer.locator('.closer-map.is-beamer[data-area="country"]').waitFor();await beamer.screenshot({path:path.join(output,'closer-map-beamer-country.png')});
   // Next round is a number question again: the map disappears.
   await host.locator('[data-action="next"]').click();await players[0].locator('#guessValue').waitFor();assert.equal(await players[0].locator('.closer-map').count(),0);
-  assert.equal(await host.locator('.bluff-score').first().locator('b').innerText(),'3 P');
-  assert.deepEqual(errors,[]);console.log('PASS: map questions: starters, editor with pasted coordinates, click and start view, unlabeled zoomable player map, kept pins, hidden place, km scoring, reveal map on laptop, phone and projector');
+  assert.equal(await host.locator('.bluff-score').first().locator('b').innerText(),'6 P');
+  assert.deepEqual(errors,[]);console.log('PASS: map questions (point, radius, country): starters, editor with pasted coordinates, click and start view, unlabeled zoomable player map, kept pins, hidden place, km scoring, reveal map on laptop, phone and projector');
  }catch(e){for(const c of contexts)for(const p of c.pages()){console.error('Page:',p.url(),await p.locator('#appMessage,#questionSaveState').allTextContents());await p.screenshot({path:path.join(output,'closer-map-failure-'+contexts.indexOf(c)+'.png'),fullPage:true}).catch(()=>{});}throw e;}finally{await browser.close();server.closeAllConnections();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});
