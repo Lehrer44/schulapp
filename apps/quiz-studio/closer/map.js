@@ -5,9 +5,20 @@
  const WORLD={lat:25,lng:10,zoom:2};
  // Resolve the outline file relative to this script, independent of the page that includes it.
  const base=document.currentScript?new URL('../vendor/countries-50m.json',document.currentScript.src).href:'../vendor/countries-50m.json';
+ /* Shapes crossing the 180° meridian (eastern Russia, Fiji …) jump from +180 to −180 and would be drawn as a stripe
+    across the whole map. Their longitudes are made continuous (e.g. 190°), and a copy shifted by 360° fills the other edge.
+    Rings around a pole (Antarctica) do not close after unwrapping and stay as they are. */
+ function unwrap(ring){let off=0;const out=[ring[0].slice()];for(let i=1;i<ring.length;i++){const d=ring[i][0]-ring[i-1][0];if(d>180)off-=360;else if(d<-180)off+=360;out.push([ring[i][0]+off,ring[i][1]]);}return off===0?out:ring;}
+ function dateline(geo){
+  for(const f of geo.features){const g=f.geometry;if(!g)continue;const polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];const result=[];
+   for(const poly of polys){const fixed=poly.map(unwrap),lngs=fixed.flat().map(p=>p[0]);result.push(fixed);
+    if(Math.max(...lngs)>180)result.push(fixed.map(r=>r.map(p=>[p[0]-360,p[1]])));if(Math.min(...lngs)<-180)result.push(fixed.map(r=>r.map(p=>[p[0]+360,p[1]])));}
+   if(polys.length)f.geometry={type:'MultiPolygon',coordinates:result};}
+  return geo;
+ }
  let land=null;
  function countries(){
-  if(!land)land=fetch(base).then(r=>{if(!r.ok)throw Error('Karte konnte nicht geladen werden.');return r.json();}).then(topo=>topojson.feature(topo,topo.objects.countries)).catch(e=>{land=null;throw e;});
+  if(!land)land=fetch(base).then(r=>{if(!r.ok)throw Error('Karte konnte nicht geladen werden.');return r.json();}).then(topo=>dateline(topojson.feature(topo,topo.objects.countries))).catch(e=>{land=null;throw e;});
   return land;
  }
  const sea='#b9d3e6';
