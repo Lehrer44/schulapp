@@ -52,6 +52,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <script src="rather/library.js?v=flat-2"></script>
 <script src="same/library.js?v=flat-2"></script>
 <script src="closer/library.js?v=maps-1"></script>
+<script src="memo/library.js?v=1"></script>
 <link rel="stylesheet" href="yesno/yesno.css?v=kick-1">
 <script src="yesno/common.js?v=flat-1"></script>
 <script src="yesno/library.js?v=flat-1"></script>
@@ -65,7 +66,7 @@ body[data-studio="quiz"] .icon-btn svg{display:block;width:22px;height:22px;fill
 #cloudStatus[data-state="error"]{color:#be123c;font-weight:600}
 </style>
 <link rel="stylesheet" href="theme.css?v=design-2">
-<link rel="stylesheet" href="flat.css?v=away-1">
+<link rel="stylesheet" href="flat.css?v=memo-1">
 </head>
 <body data-studio="quiz" data-dashboard-view="library">
 <nav class="app-nav" aria-label="Bereichsnavigation"><a href="../../index.html">← SchulApp</a><span aria-hidden="true">/</span><a href="index.html">Quiz Studio</a></nav>
@@ -364,6 +365,7 @@ function render(){
   if(state.view==='list') window.RatherLibrary.mount(document.getElementById('ratherLibrary'),cloudClient);
   if(state.view==='list') window.SameLibrary.mount(document.getElementById('sameLibrary'),cloudClient);
   if(state.view==='list') window.CloserLibrary.mount(document.getElementById('closerLibrary'),cloudClient);
+  if(state.view==='list') window.MemoLibrary?.mount(document.getElementById('memoLibrary'),cloudClient);
   if(state.view==='list') window.YesNoLibrary.mount(document.getElementById('yesnoLibrary'),cloudClient);
   renderedEditorId = editorId;
   window.scrollTo({left:keepPosition?position.left:0,top:keepPosition?position.top:0,behavior:'instant'});
@@ -443,6 +445,17 @@ function viewList(){
       </div>
     </div>
     <div data-closer-list></div><p data-closer-status role="status"></p>
+  </section>
+  <section class="panel" id="memoLibrary">
+    <div class="library-heading">
+      <h2>Merken</h2>
+      <div class="studio-actions">
+        <button class="icon-btn" data-memo-action="random" title="Zufälliges Spiel" aria-label="Zufälliges Spiel · Merken"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c2 0 4-2 6-6s4-6 6-6h3m-4-4 4 4-4 4"/></svg></button>
+        <a class="btn icon-btn" href="memo/index.html" title="Bildersammlung" aria-label="Bildersammlung · Merken"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg></a>
+        <button class="studio-primary studio-add" data-memo-action="new" title="Neues Spiel „Merken“" aria-label="Neues Spiel „Merken“"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+    </div>
+    <div data-memo-list></div><p data-memo-status role="status"></p>
   </section>
   </div>
   `;

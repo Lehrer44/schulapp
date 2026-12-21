@@ -71,6 +71,8 @@ jobs:
           PGDATABASE=closer_maps_tests psql -v ON_ERROR_STOP=1 -f tests/closer-db.sql
           PGDATABASE=closer_maps_tests psql -v ON_ERROR_STOP=1 -f tests/closer-maps-db.sql
           PGDATABASE=closer_maps_tests psql -v ON_ERROR_STOP=1 -f tests/closer-regions-db.sql
+          createdb memo_tests
+          PGDATABASE=memo_tests psql -v ON_ERROR_STOP=1 -f tests/memo-db.sql
           createdb survey_tests
           PGDATABASE=survey_tests psql -v ON_ERROR_STOP=1 -f tests/survey-session-db.sql
       - name: Testbrowser vorbereiten
@@ -94,6 +96,7 @@ jobs:
           PGDATABASE=closer_tests node tests/closer.browser.cjs
           GAME=closer PGDATABASE=closer_tests node tests/party-beamer.browser.cjs
           PGDATABASE=closer_maps_tests node tests/closer-maps.browser.cjs
+          PGDATABASE=memo_tests node tests/memo.browser.cjs
           node tests/live-sidebar.browser.cjs
           node tests/layout.browser.cjs
           node tests/browser.test.cjs
@@ -113,6 +116,7 @@ jobs:
             test-results/rather-*.png
             test-results/same-*.png
             test-results/closer-*.png
+            test-results/memo-*.png
             test-results/external-links-*.png
             test-results/bluff-*.png
             test-results/pin-*.png

@@ -22,7 +22,7 @@ Die Umstrukturierung verändert weder das Supabase-Projekt noch Tabellen, Bucket
 
 ## Quiz Studio: Spielübersicht
 
-Die Übersicht zeigt sechs Kacheln in dieser Reihenfolge: Quiz, Manipulation, Wer würde eher, Dieselbe Antwort, Ja oder Nein und Näher dran. Auf großen Bildschirmen stehen drei Kacheln nebeneinander, auf mittleren zwei und auf schmalen eine. Zufälliges Spiel (gekreuzte Pfeile), Fragenkatalog (Bücher) und Neues Spiel (Plus) stehen direkt im Kachelkopf; die Symbolbuttons haben Tooltips und zugängliche Namen. Gespeicherte Spiele erscheinen als kompakte Zeilen mit Start, Bearbeiten und Löschen.
+Die Übersicht zeigt sieben Kacheln in dieser Reihenfolge: Quiz, Manipulation, Wer würde eher, Dieselbe Antwort, Ja oder Nein, Näher dran und Merken. Auf großen Bildschirmen stehen drei Kacheln nebeneinander, auf mittleren zwei und auf schmalen eine. Zufälliges Spiel (gekreuzte Pfeile), Fragenkatalog (Bücher) und Neues Spiel (Plus) stehen direkt im Kachelkopf; die Symbolbuttons haben Tooltips und zugängliche Namen. Gespeicherte Spiele erscheinen als kompakte Zeilen mit Start, Bearbeiten und Löschen.
 
 Manipulation hieß zuvor Bluff-Quiz, Dieselbe Antwort hieß Das gleiche Antworten und Ja oder Nein hieß Ja/Nein-Schätzspiel. Bestehende Links, Spielkennungen und gespeicherte Inhalte bleiben kompatibel. Für diese Layoutänderung ist kein SQL-Update nötig.
 
@@ -201,6 +201,26 @@ Im Fragenkatalog lässt sich bei „Art der Frage“ statt „Zahl schätzen“ 
 Treffer haben 0 km und teilen sich Platz 1 (alle 3 Punkte); der nächste Tipp danach ist Dritter (1 Punkt). Bei der Auflösung wird der Kreis bzw. das Land rot gefüllt. Der Umriss des Landes wird mit der Frage gespeichert; die Entfernung berechnet der Server (`private.closer_area_distance`), vor der Auflösung erhält niemand Land, Kreis oder Ort.
 
 **Einrichtung:** `supabase/closer_maps.sql` nach `supabase/closer.sql` (und den übrigen Skripten) im SQL Editor ausführen; das Skript ist erneut ausführbar. Danach `supabase/closer_regions.sql` (Umkreis und Länder) ausführen; ebenfalls erneut ausführbar. **Prüfung:** `tests/closer-maps-db.sql` und `tests/closer-regions-db.sql` (nach `tests/closer-db.sql` in einer eigenen Testdatenbank) sowie `tests/closer-maps.browser.cjs`.
+
+## Merken
+
+Ein Bild wird für eine einstellbare Zeit (1–60 Sekunden, mit Countdown) gezeigt und verschwindet dann von selbst. Danach beantworten alle 1 bis 3 Fragen zu diesem Bild. Es gibt drei Fragearten:
+
+- **Zahl oder Text eingeben**, z. B. „Wie viele Häuser waren zu sehen?“. Bei Text können mehrere richtige Schreibweisen hinterlegt werden; Groß-/Kleinschreibung und Leerzeichen zählen nicht.
+- **Pin auf dem Bild**, z. B. „Wo befand sich die Giraffe?“. Der Pin wird auf eine leere Fläche in der Größe des Bildes gesetzt. Bei der Auflösung erscheint das Bild wieder, mit grünem Lösungskreis und allen Pins (Spielleitung mit Namen, Schülergeräte nur der eigene Pin).
+- **Auswahlfrage** mit 2 bis 4 Antworten.
+
+**Wertung je Frage:** richtig 3 Punkte. Bei Zahl und Pin bekommt zusätzlich der Tipp, der von allen Fehltipps am nächsten dran ist, 1 Punkt (bei Gleichstand alle gleich nahen).
+
+**Ablauf:** In der Lobby legt die Spielleitung fest, wo das Bild erscheint: *Leinwand und Geräte*, *nur Leinwand* (fair im Klassenraum, die Geräte erhalten das Bild dann nie) oder *nur Geräte*. Während das Bild sichtbar ist, kann sie es früher ausblenden. Beim Antworten kann sie es mit „Bild nochmal zeigen“ erneut für die volle Zeit einblenden. Antworten bleiben bis zur Auflösung änderbar, eine Teilantwort reicht. Beamer-Fenster, Teilnahme per Code/QR, Entfernen von Personen und die blaue Abwesenheitsmarkierung funktionieren wie bei den anderen Spielen.
+
+**Sammlung:** Unter Merken → Bildersammlung lädt man Bilder hoch (PNG, JPEG, WebP, auch per Strg+V). Große Bilder werden im Browser auf höchstens 1600 Pixel verkleinert. Zwei Startbilder mit je drei Fragen sind vorhanden. Gespeicherte Spiele behalten eine Kopie ihrer Bilder, auch wenn ein Bild später aus der Sammlung gelöscht wird; nicht mehr benutzte Bilder werden automatisch entfernt.
+
+**Geheimhaltung:** Das Bild wird in einer eigenen Tabelle gespeichert und den Geräten nur ausgeliefert, solange es sichtbar ist (und wieder bei der Auflösung, `memo_player_image`). Lösungen und fremde Antworten erhält vor der Auflösung niemand.
+
+**Einrichtung:** `supabase/memo.sql` nach `closer.sql`, `player_kick.sql` und `quiz_presence.sql` einspielen. Das Skript ist erneut ausführbar und ergänzt „Merken“ (`memo`) auch beim Entfernen, Wiederbeitritt, bei der Abwesenheitsmarkierung und im Code-Einstieg `classroom_resolve_code`. **Prüfung:** `tests/memo-db.sql` (eigene leere Testdatenbank) und `tests/memo.browser.cjs`.
+
+Weitere Modi sind vorgemerkt (z. B. „Was hat sich verändert?“, „Was fehlt?“, Reihenfolge merken).
 
 ## Externe Links
 

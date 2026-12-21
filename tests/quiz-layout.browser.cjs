@@ -53,10 +53,10 @@ function fixture(){
    };render();
   });
   await page.locator('[data-bluff-quiz-id]').waitFor();await page.locator('[data-yn-game-id]').waitFor();
-  assert.deepEqual(await page.locator('.studio-library-grid>.panel h2').allTextContents(),['Quiz','Manipulation','Wer würde eher','Dieselbe Antwort','Ja oder Nein','Näher dran']);
+  assert.deepEqual(await page.locator('.studio-library-grid>.panel h2').allTextContents(),['Quiz','Manipulation','Wer würde eher','Dieselbe Antwort','Ja oder Nein','Näher dran','Merken']);
   const boxes=await page.locator('.studio-library-grid>.panel').evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};}));
   const columns=width>=1200?3:width>700?2:1;
-  for(let i=0;i<6;i++){
+  for(let i=0;i<7;i++){
    assert(Math.abs(boxes[i].x-boxes[i%columns].x)<1,'Aligned grid columns');
    if(i<columns)assert(Math.abs(boxes[i].y-boxes[0].y)<1,'Aligned first row');
    else assert(boxes[i].y>=boxes[i-columns].y+boxes[i-columns].height,'Ordered subsequent rows');
@@ -66,7 +66,7 @@ function fixture(){
    assert(await action.getAttribute('title'));assert.equal(await action.locator('svg').count(),1);
    assert((await action.boundingBox()).height>=44);
   }
-  for(const [key,folder] of [['bluff','bluff'],['rather','rather'],['same','same'],['yn','yesno'],['closer','closer']]){
+  for(const [key,folder] of [['bluff','bluff'],['rather','rather'],['same','same'],['yn','yesno'],['closer','closer'],['memo','memo']]){
    assert.equal(await page.locator(`[data-${key}-action="random"]`).getAttribute('title'),'Zufälliges Spiel');
    assert.equal(await page.locator(`#${key==='yn'?'yesno':key}Library a`).getAttribute('href'),folder+'/index.html');
    for(const action of ['random','new']){

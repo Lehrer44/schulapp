@@ -1,0 +1,70 @@
+/* Layout of Merken: picture stage, countdown, editor and answer forms; colours come from flat.css. */
+.memo-stage{display:flex;align-items:center;justify-content:center;margin:var(--space-3) 0 0;min-height:160px;border-radius:12px;background:#f1f5f3;overflow:hidden}
+.memo-picture{display:block;max-width:100%;max-height:min(70vh,720px);width:auto;height:auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.memo-stage.is-small .memo-picture{max-height:min(32vh,320px)}
+.memo-stage.is-beamer .memo-picture{max-height:68vh}
+.memo-stage-wait span{padding:40px 16px;color:#64748b;font-weight:600}
+.memo-countdown{display:flex;align-items:center;gap:12px;margin:var(--space-2) 0 0}
+.memo-countdown-bar{flex:1 1 auto;height:12px;border-radius:999px;background:#e2e8f0;overflow:hidden}
+.memo-countdown-bar span{display:block;height:100%;border-radius:inherit;background:var(--flat-green,#329a77);transition:width .2s linear}
+.memo-countdown b{min-width:3.5em;text-align:right;font-size:22px;font-variant-numeric:tabular-nums}
+.memo-elsewhere{display:grid;place-items:center;gap:6px;margin:var(--space-3) 0 0;padding:40px 16px;border-radius:12px;background:#f1f5f3;text-align:center}
+.memo-elsewhere span{font-size:52px;line-height:1}
+.memo-elsewhere p{margin:0;font-size:20px;font-weight:700}
+.memo-answers{display:grid;gap:18px;margin:var(--space-3) 0 0}
+.memo-answer{min-width:0;margin:0;padding:0;border:0}
+.memo-answer legend{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px;padding:0;font-size:18px;font-weight:700}
+.memo-num{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--flat-green,#329a77);color:#fff;font-size:15px;font-weight:800}
+.memo-answer .quiz-pin{margin:0}
+.memo-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.memo-choice{position:relative;display:flex;align-items:center;gap:10px;min-height:52px;padding:10px 14px;border:2px solid #cbd5e1;border-radius:10px;background:#fff;font-weight:700;cursor:pointer}
+.memo-choice:has(input:checked){border-color:var(--flat-green,#329a77);background:#e8f5ef}
+.memo-choice input{width:20px;height:20px;accent-color:var(--flat-green,#329a77)}
+.memo-answers .bluff-primary{font-size:18px}
+.memo-answers .bluff-save-status{margin:0}
+.memo-question-preview{margin:var(--space-3) 0;padding-left:1.4em;font-size:20px;font-weight:600}
+.memo-question-preview li+li{margin-top:8px}
+.memo-result{margin:var(--space-4) 0 0;padding-top:var(--space-3);border-top:1px solid #e2e8f0}
+.memo-result:first-of-type{border-top:0}
+.memo-result-q{display:flex;gap:10px;align-items:flex-start;margin:0;font-size:19px}
+.memo-own{margin:10px 0 0;font-weight:700;color:#be123c}
+.memo-own.is-good{color:#047857}
+.memo-own-value{margin:6px 0 0;text-align:center}
+.memo-choice-results{display:grid;gap:8px;margin:var(--space-3) 0 0}
+.memo-choice-result{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 14px;border:2px solid #e2e8f0;border-radius:10px;font-weight:700}
+.memo-choice-result.is-correct{border-color:#047857;background:#ecfdf5;color:#065f46}
+.memo-choice-result.is-own{outline:3px solid #93c5fd;outline-offset:1px}
+.memo-choice-result small{grid-column:1/-1;font-weight:500;color:#475569}
+.memo-lobby{display:grid;gap:var(--space-3);align-content:start}
+.memo-display{display:grid;gap:8px;margin:0;padding:0;border:0}
+.memo-display label{display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer}
+/* Library */
+.memo-row{display:grid;grid-template-columns:140px minmax(0,1fr) auto;gap:16px;align-items:start}
+.memo-thumb{width:140px;max-height:120px;object-fit:cover;border-radius:8px;background:#e2e8f0}
+.memo-meta{margin:0 0 4px;font-size:13px;color:#64748b;font-weight:700}
+.memo-task-list{margin:0;padding-left:1.2em}
+.memo-task-list small{color:#64748b}
+.memo-image-field{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:var(--space-3)}
+.memo-preview{display:grid;place-items:center;min-height:160px;border:2px dashed #cbd5e1;border-radius:10px;background:#f8fafc;overflow:hidden}
+.memo-preview img{display:block;max-width:100%;max-height:280px}
+.memo-preview span{color:#64748b;font-weight:600}
+.memo-seconds{max-width:140px}
+.memo-task{margin:0 0 var(--space-3);padding:14px;border:1px solid #e2e8f0;border-radius:10px;background:#fff}
+.memo-task-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:8px}
+.memo-task-head h4{margin:0;font-size:16px}
+.memo-kind{display:flex;align-items:center;gap:8px;font-weight:600}
+.memo-kind select{padding:6px 8px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
+.memo-task-head .danger{margin-left:auto}
+.memo-options{display:grid;gap:8px;margin:8px 0 0;padding:0;border:0}
+.memo-option{display:flex;align-items:center;gap:8px}
+.memo-option input[type=radio]{width:20px;height:20px;flex:none;accent-color:var(--flat-green,#329a77)}
+.memo-option .bluff-input{flex:1 1 auto;min-width:0;margin:0}
+.memo-option-remove{flex:none;width:36px;height:36px;padding:0}
+.memo-options>button{justify-self:start}
+@media(max-width:640px){
+ .memo-row{grid-template-columns:minmax(0,1fr)}
+ .memo-thumb{width:100%;max-height:180px}
+ .memo-image-field{grid-template-columns:minmax(0,1fr)}
+}
+.memo-pin-editor .quiz-pin{max-width:min(100%,640px)}
+.memo-answer .quiz-pin{max-width:min(100%,calc(60vh * var(--memo-aspect,1.6)))}

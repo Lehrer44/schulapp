@@ -122,14 +122,14 @@ body[data-studio="quiz"][data-dashboard-view="library"] #app .empty{
   border:var(--flat-line) dashed var(--flat-green);border-radius:var(--flat-radius);background:var(--flat-white);
   color:var(--flat-green);font-size:14px;text-align:center;text-wrap:balance;
 }
-body[data-studio="quiz"][data-dashboard-view="library"] #app :is([data-bluff-list],[data-rather-list],[data-same-list],[data-yn-list],[data-closer-list])>button{
+body[data-studio="quiz"][data-dashboard-view="library"] #app :is([data-bluff-list],[data-rather-list],[data-same-list],[data-yn-list],[data-closer-list],[data-memo-list])>button{
   border:var(--flat-line) solid var(--flat-green);border-radius:var(--flat-radius);background:var(--flat-white);color:var(--flat-green);box-shadow:none;
 }
-body[data-studio="quiz"][data-dashboard-view="library"] #app :is([data-bluff-list],[data-rather-list],[data-same-list],[data-yn-list],[data-closer-list])>button:hover{background:var(--flat-green);color:var(--flat-white)}
-body[data-studio="quiz"][data-dashboard-view="library"] #app :is([data-bluff-status],[data-yn-status],[data-rather-status],[data-same-status],[data-closer-status]){
+body[data-studio="quiz"][data-dashboard-view="library"] #app :is([data-bluff-list],[data-rather-list],[data-same-list],[data-yn-list],[data-closer-list],[data-memo-list])>button:hover{background:var(--flat-green);color:var(--flat-white)}
+body[data-studio="quiz"][data-dashboard-view="library"] #app :is([data-bluff-status],[data-yn-status],[data-rather-status],[data-same-status],[data-closer-status],[data-memo-status]){
   margin:var(--space-3) 0 0;color:#be123c;font-size:14px;overflow-wrap:anywhere;
 }
-body[data-studio="quiz"][data-dashboard-view="library"] #app :is([data-bluff-status],[data-yn-status],[data-rather-status],[data-same-status],[data-closer-status]):empty{display:none}
+body[data-studio="quiz"][data-dashboard-view="library"] #app :is([data-bluff-status],[data-yn-status],[data-rather-status],[data-same-status],[data-closer-status],[data-memo-status]):empty{display:none}
 body[data-studio="quiz"][data-dashboard-view="library"] #cloudStatus{color:var(--flat-green);text-align:center}
 body[data-studio="quiz"][data-dashboard-view="library"] #cloudStatus[data-state="error"]{color:#be123c}
 
@@ -670,6 +670,18 @@ body[data-game="closer"] #app .closer-result.me{box-shadow:inset 0 0 0 var(--fla
 body[data-game="closer"] #app .closer-result.me.is-best{box-shadow:inset 0 0 0 var(--flat-line) var(--flat-white)}
 body[data-game="closer"] #app .closer-result-distance{font-weight:400}
 
+/* Merken reuses the result rows and the unit of Näher dran. */
+body[data-game="memo"] #app :is(.closer-unit-hint,.closer-unit,.closer-answer,.closer-tick,.closer-target-label){color:var(--flat-green)}
+body[data-game="memo"] #app :is(.closer-unit,.closer-answer strong,.closer-target-label){font-weight:700}
+body[data-game="memo"] #app .closer-guess-row input{font-size:24px}
+body[data-game="memo"] #app .closer-result{border:var(--flat-line) solid var(--flat-green);border-radius:var(--flat-radius);background:var(--flat-white);color:var(--flat-green);font-weight:700}
+body[data-game="memo"] #app .closer-result.is-best{background:var(--flat-green);color:var(--flat-white)}
+body[data-game="memo"] #app .closer-result.me{box-shadow:inset 0 0 0 var(--flat-line) var(--flat-green)}
+body[data-game="memo"] #app .closer-result.me.is-best{box-shadow:inset 0 0 0 var(--flat-line) var(--flat-white)}
+body[data-game="memo"] #app .closer-result-distance{font-weight:400}
+body[data-game="memo"] #app :is(.memo-countdown b,.memo-meta,.memo-own-value,.memo-question-preview,.memo-elsewhere p){color:var(--flat-green)}
+body[data-game="memo"] #app .memo-countdown-bar span{background:var(--flat-green)}
+
 /* ======================= Rankings and final placements ======================= */
 /* Every ranking and final placement, in the quiz and all party games, is drawn in orange: the green
    token is swapped for the ranking colour inside these tiles, so frame, heading, rows, rank circles
@@ -715,3 +727,5 @@ body[data-game] #app .bluff-score.away>span:first-child{color:#fff}
 body[data-game] #app .away-legend{display:flex;align-items:center;gap:8px;margin:0 0 10px;color:#2563eb;font-size:.85rem;font-weight:700}
 body[data-game] #app .away-legend span{flex:0 0 14px;width:14px;height:14px;border-radius:4px;background:#2563eb}
 body[data-game] #app .beamer-stage .away-legend,body[data-studio="quiz"][data-dashboard-view="live"] #app .beamer-stage .away-legend{font-size:calc(var(--u)*1.3*var(--fit));margin:0 0 calc(var(--u)*.8*var(--fit))}
+.memo-pick-thumb{flex:none;width:64px;height:44px;object-fit:cover;border-radius:6px;background:#e2e8f0}
+.bluff-question-choice.memo-pick{align-items:center}
