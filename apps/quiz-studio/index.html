@@ -40,7 +40,13 @@ button,input,select,textarea{font:inherit;color:inherit}
 <script src="rich-text.js?v=design-1"></script>
 <script src="rich-editor.js" defer></script>
 <script src="play-modes.js"></script>
-<script src="pin.js?v=media-1"></script>
+<script src="pin.js?v=map-1"></script>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="closer/map.css?v=1">
+<script src="vendor/leaflet.min.js"></script>
+<script src="vendor/topojson-client.min.js"></script>
+<script src="closer/map.js?v=4"></script>
+<script src="pin-map.js?v=1"></script>
 <link rel="stylesheet" href="bluff/library.css?v=flat-2">
 <script src="bluff/library.js?v=flat-2"></script>
 <script src="rather/library.js?v=flat-2"></script>
@@ -49,7 +55,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 <link rel="stylesheet" href="yesno/yesno.css?v=kick-1">
 <script src="yesno/common.js?v=flat-1"></script>
 <script src="yesno/library.js?v=flat-1"></script>
-<link rel="stylesheet" href="pin.css?v=design-1">
+<link rel="stylesheet" href="pin.css?v=map-1">
 <link rel="stylesheet" href="editor-compact.css?v=design-1">
 <link rel="stylesheet" href="play-modes.css?v=flat-1">
 
@@ -298,8 +304,10 @@ function scheduleSave(){
 window.addEventListener('beforeunload',e=>{if(cloudDirty||saveTimer||libraryStore.unsaved){e.preventDefault();e.returnValue='';}});
 
 function mountPinQuestions(){
+ QuizPinMap.forget(state.view==='editor'?state.draft.questions.filter(QuizPinMap.isMap).map(q=>q.id):[]);
  if(state.view==='editor')document.querySelectorAll('.qcard').forEach(card=>{
   const q=state.draft.questions.find(q=>q.id===card.dataset.qid);if(q?.type!=='pin')return;
+  if(QuizPinMap.isMap(q)){QuizPinMap.mountEditor(card,q,{save:scheduleSave});return;}
   QuizPin.mount(card.querySelector('[data-quiz-pin]'),q,{editor:true,editable:true,showTarget:true,onChange:value=>{q.pinTarget=value;scheduleSave();},onAspect:value=>{if(q.pinAspect!==value){q.pinAspect=value;scheduleSave();}}});
  });
 }
@@ -503,6 +511,7 @@ function mediaMarkup(media, className){
 }
 function questionMediaTools(q){
  const pin=q.type==='pin',hasMedia=Boolean(q.media?.data);
+ if(pin&&QuizPinMap.source(q)!=='image')return '';
  return `<label class="btn secondary media-upload-label">＋ ${pin?'Bild':'Medien'} auswählen
    <input type="file" accept="${pin?'image/png,image/jpeg,image/webp,image/gif,image/avif,image/bmp':'image/*,audio/*,video/*'}" data-qid="${q.id}" data-media-input aria-label="${pin?'Bild':'Bild-, Audio- oder Videodatei'} auswählen">
   </label>${hasMedia?`<button class="btn danger" data-action="remove-question-media" data-qid="${q.id}">Medien entfernen</button>`:''}`;
@@ -555,7 +564,7 @@ function questionCard(q,i){
 }
 
 function questionBody(q){
-  if(q.type==='pin')return QuizPin.markup(q,{editable:true,editor:true,showTarget:true});
+  if(q.type==='pin'){const src=QuizPinMap.source(q);return QuizPinMap.sourceMarkup(q)+(src==='map'?QuizPinMap.editorMarkup(q):src==='image'?(QuizPin.markup(q,{editable:true,editor:true,showTarget:true})||'<p class="pin-hint">Füge oben mit „＋ Bild auswählen“ ein Bild ein (oder kopiere eines in die Fragestellung).</p>'):'');}
   if(q.type === 'single' || q.type === 'multiple'){
     const isSingle = q.type === 'single';
     return `
@@ -608,6 +617,15 @@ function questionBody(q){
 
 /* ---------- Klicks ---------- */
 document.addEventListener('click', async (e)=>{
+  const sourceButton=e.target.closest('[data-pin-source]');
+  if(sourceButton&&state.view==='editor'){
+    const q=state.draft?.questions.find(x=>x.id===sourceButton.dataset.qid);
+    if(q&&q.type==='pin'&&q.pinSource!==sourceButton.dataset.pinSource){
+      const input=sourceButton.closest('.qcard')?.querySelector('.rich-input.qtext');if(input)Object.assign(q,QuizRichText.read(input));
+      q.pinSource=sourceButton.dataset.pinSource;scheduleSave();render();
+    }
+    return;
+  }
   const el = e.target.closest('[data-action]');
   if(!el) return;
   const action = el.dataset.action;
@@ -649,7 +667,7 @@ document.addEventListener('click', async (e)=>{
     }
     case 'live-quiz': {
       const quiz=db.quizzes.find(q=>q.id===id);
-      if(quiz?.questions.some(q=>q.type==='pin'&&!QuizPin.valid(q))){toast('Bitte lege bei jeder Pin-Frage ein Bild, den Mittelpunkt und den Lösungsradius fest.');break;}
+      if(quiz?.questions.some(q=>q.type==='pin'&&!QuizPin.valid(q))){toast('Bitte lege bei jeder Pin-Frage fest, ob ein Bild oder eine Karte genutzt wird: beim Bild Mittelpunkt und Lösungsradius, bei der Karte den Ort oder das Land.');break;}
       if(startingLiveQuiz)break;
       startingLiveQuiz=true;el.disabled=true;
       try{if(await ensureCloudSaved())location.href='live.html?quiz='+encodeURIComponent(id);}
@@ -819,7 +837,7 @@ document.addEventListener('paste', (event)=>{
     const ext = (imageFile.type.split('/')[1] || 'png').replace('jpeg','jpg').replace(/[^a-z0-9]/gi,'');
     if(!sourceQuiz.questions.includes(question)) return;
     question.media = {type:'image',data,name:imageFile.name || ('clipboard-image.'+ext)};
-    if(question.type==='pin')question.pinTarget=null;
+    if(question.type==='pin'){question.pinTarget=null;question.pinSource='image';}
     save();
     if(state.view === 'editor' && state.draft === sourceQuiz) render();
     toast('Bild eingefügt und der Frage zugeordnet');
@@ -862,7 +880,7 @@ document.addEventListener('change', (event)=>{
       return;
     }
     question.media = {type,data,name:file.name || type};
-    if(question.type==='pin')question.pinTarget=null;
+    if(question.type==='pin'){question.pinTarget=null;question.pinSource='image';}
     save();
     render();
     toast(type === 'image' ? 'Bild zur Frage hinzugefügt' : type === 'audio' ? 'Audio zur Frage hinzugefügt' : 'Video zur Frage hinzugefügt');

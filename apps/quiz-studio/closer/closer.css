@@ -29,11 +29,6 @@
  .closer-result-distance{grid-column:2;grid-row:1;}
  .closer-result-points{grid-column:2;grid-row:2}
 }
-/* Map questions: outline map without labels (Leaflet, see map.js). */
-.closer-map{position:relative;box-sizing:border-box;width:100%;height:min(62vh,520px);min-height:280px;border:2px solid var(--flat-green,#329a77);border-radius:8px;overflow:hidden;background:#b9d3e6;touch-action:none}
-.closer-map.leaflet-container{font:inherit}
-.closer-map .leaflet-control-attribution{font-size:10px}
-.closer-map-edit{height:min(55vh,440px);margin:6px 0}
 .closer-map-guess{display:grid;gap:10px;margin:var(--space-3) 0 0}
 .closer-map-guess button{font-size:18px}
 .closer-map-guess .bluff-save-status{margin:0}
@@ -42,18 +37,3 @@
 .closer-kind-choice label{display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer}
 .closer-view-row{flex-wrap:wrap;gap:8px}
 .closer-kind{display:inline-block;padding:1px 8px;border-radius:999px;background:#329a77;color:#fff;font-size:12px;font-weight:700;vertical-align:1px}
-/* Pins: a drop-shaped marker whose tip sits on the chosen point. */
-.closer-pin{background:none;border:0}
-.closer-pin>span{position:absolute;left:0;top:0;width:22px;height:22px;box-sizing:border-box;border:3px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 1px 4px rgba(0,0,0,.45);background:#2f6fd0}
-.closer-pin.is-own>span{background:#329a77}
-.closer-pin.is-target>span{background:#d62828;width:26px;height:26px;left:-2px;top:-4px}
-.closer-pin>b{position:absolute;left:50%;bottom:calc(100% + 4px);transform:translateX(-50%);padding:1px 6px;border-radius:4px;background:rgba(255,255,255,.92);color:#1f2937;font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none}
-.closer-map-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:var(--space-3) 0 8px;font-size:14px}
-.closer-map-legend span{display:inline-block;width:12px;height:12px;border-radius:50%;margin-left:8px;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
-.closer-map-legend span:first-child{margin-left:0}
-.closer-legend-target{background:#d62828}.closer-legend-own{background:#329a77}.closer-legend-guess{background:#2f6fd0}
-/* Projector: the map takes the free height, the result list stays below. */
-.beamer-main .closer-map.is-beamer{flex:1 1 auto;height:auto;min-height:calc(var(--u,1vh)*18)}
-.beamer-main .closer-map-legend{margin:0;font-size:calc(var(--u)*1.3*var(--fit))}
-.beamer-main .closer-results{margin:0}
-.closer-radius{max-width:180px}

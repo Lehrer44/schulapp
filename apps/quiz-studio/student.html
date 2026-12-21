@@ -55,8 +55,14 @@ h2{font-size:1.05rem;margin:0 0 12px}
 <link rel="stylesheet" href="rich-text.css?v=design-1">
 <script src="rich-text.js?v=design-1"></script>
 <script src="play-modes.js"></script>
-<script src="pin.js?v=media-1"></script>
-<link rel="stylesheet" href="pin.css?v=design-1">
+<script src="pin.js?v=map-1"></script>
+<link rel="stylesheet" href="pin.css?v=map-1">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="closer/map.css?v=1">
+<script src="vendor/leaflet.min.js"></script>
+<script src="vendor/topojson-client.min.js"></script>
+<script src="closer/map.js?v=4"></script>
+<script src="pin-map.js?v=1"></script>
 <link rel="stylesheet" href="play-modes.css?v=flat-1">
 <link rel="stylesheet" href="../../shared/live-sidebar.css">
 <link rel="stylesheet" href="student-layout.css?v=flat-1">
@@ -141,6 +147,7 @@ function renderRankingChoices(q,answer,idx,disabled){
  return '<div class="rank-choices">'+items.map((id,i)=>'<div class="rank-choice"><span class="rank-name"><span class="rank-num">'+(i+1)+'</span>'+QuizRichText.render(map[id]||{text:''})+'</span><button type="button" data-action="rank-move" data-index="'+idx+'" data-pos="'+i+'" data-dir="-1" aria-label="Element nach oben verschieben" '+(disabled||i===0?'disabled':'')+'>↑</button><button type="button" data-action="rank-move" data-index="'+idx+'" data-pos="'+i+'" data-dir="1" aria-label="Element nach unten verschieben" '+(disabled||i===items.length-1?'disabled':'')+'>↓</button></div>').join('')+'</div>';
 }
 function inputChoices(q,idx,locked,revealed,answer){
+ if(QuizPinMap.isMap(q))return QuizPinMap.studentMarkup(q,idx,{revealed,answer:revealed?studentState?.own_response?.answer:answer});
  if(q.type==='pin')return q.media?QuizPin.markup(q,{answer,showTarget:revealed,editable:!locked&&!revealed}):'<p class="pin-hint" data-pin-loading role="status">Bild wird geladen …</p>';
  const opts=q.type==='single'||q.type==='multiple'?(q.options||[]):q.type==='truefalse'?[{id:'true',text:'Wahr',value:true},{id:'false',text:'Falsch',value:false}]:[];
  const selected=(q.type==='multiple'&&Array.isArray(answer))?answer:[];
@@ -161,7 +168,7 @@ function renderRanking(rows){
 // and a re-render reuses the decoded picture instead of rebuilding it. Older servers that still send the
 // picture inline are handled the same way.
 const pinMedia=new Map();let pinLoading='';
-function pinKey(state){const q=state?.question;if(!q||q.type!=='pin')return '';const d=q.media?.data;return state.current_index+':'+(q.media_id||(typeof d==='string'&&d.startsWith('data:')?d.length+':'+d.slice(-40):''));}
+function pinKey(state){const q=state?.question;if(!q||q.type!=='pin'||q.pinSource==='map')return '';const d=q.media?.data;return state.current_index+':'+(q.media_id||(typeof d==='string'&&d.startsWith('data:')?d.length+':'+d.slice(-40):''));}
 async function objectUrl(data){const blob=await (await fetch(data)).blob();return URL.createObjectURL(blob);}
 function preparePinMedia(state){
  const q=state?.question,key=pinKey(state);if(!key)return;
@@ -239,7 +246,9 @@ async function submitBuzz(){
  finally{saveBusy=false;render();}
 }
 function bindAnswerInputs(q,idx){
- if(q?.type==='pin')QuizPin.mount(app.querySelector('[data-quiz-pin]'),q,{answer:getAnswerDraft(q,idx),showTarget:!!studentState.revealed,editable:!studentState.locked&&!studentState.revealed&&studentState.round_open!==false,onChange:value=>{draftByQuestion[idx]=value;}});
+ if(QuizPinMap.isMap(q))QuizPinMap.mountStudent(app,q,idx,{revealed:!!studentState.revealed,answer:studentState.revealed?studentState.own_response?.answer:getAnswerDraft(q,idx),editable:!studentState.locked&&!studentState.revealed&&studentState.round_open!==false,onChange:value=>{draftByQuestion[idx]=value;}});
+ else QuizPinMap.drop();
+ if(q?.type==='pin'&&!QuizPinMap.isMap(q))QuizPin.mount(app.querySelector('[data-quiz-pin]'),q,{answer:getAnswerDraft(q,idx),showTarget:!!studentState.revealed,editable:!studentState.locked&&!studentState.revealed&&studentState.round_open!==false,onChange:value=>{draftByQuestion[idx]=value;}});
  const root=app;const saveDraft=()=>{const cur=studentState.question;if(!cur)return;let val;
  if(q.type==='single'){const r=root.querySelector('input[name="studentAnswer"]:checked');val=r?r.value:null;}
  else if(q.type==='multiple'){val=Array.from(root.querySelectorAll('input[name="studentAnswer"]:checked')).map(el=>el.value);}
