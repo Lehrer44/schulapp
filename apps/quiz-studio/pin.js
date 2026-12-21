@@ -6,7 +6,7 @@
  const image=q=>q?.media?.type==='image'&&(/^data:image\/(png|jpeg|webp|gif|avif|bmp);base64,[a-z0-9+/=\s]+$/i.test(q.media.data||'')||/^blob:https?:\/\/[^\s"'<>]+$/i.test(q.media.data||''))?q.media.data:'';
  const point=a=>!!a&&typeof a.x==='number'&&typeof a.y==='number'&&Number.isFinite(a.x)&&Number.isFinite(a.y)&&a.x>=0&&a.x<=100&&a.y>=0&&a.y<=100;
  const target=q=>point(q?.pinTarget)&&typeof q.pinTarget.radius==='number'&&q.pinTarget.radius>=.5&&q.pinTarget.radius<=50&&Number.isFinite(q.pinAspect)&&q.pinAspect>=.01&&q.pinAspect<=100;
- const valid=q=>!!image(q)&&target(q);
+ const valid=q=>q?.pinSource==='map'?!!root.QuizPinMap?.valid(q):!!image(q)&&target(q);
  function correct(q,a){return target(q)&&point(a)&&Math.hypot(a.x-q.pinTarget.x,(a.y-q.pinTarget.y)/q.pinAspect)<=q.pinTarget.radius+1e-9;}
  function color(id){let hash=0;for(const c of String(id))hash=(hash*31+c.charCodeAt(0))>>>0;return 'hsl('+Math.round((hash*137.508)%360)+',68%,38%)';}
  function markup(q,{answer=null,showTarget=false,editable=false,editor=false,markers=[]}={}){

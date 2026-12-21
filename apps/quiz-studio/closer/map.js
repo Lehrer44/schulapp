@@ -61,13 +61,13 @@
  function place(root,h){const slot=root.querySelector('[data-map-slot="'+h.key+'"]');if(!slot)return;slot.replaceWith(h.node);h.node.classList.add('closer-map',...(slot.dataset.mapClass||'').split(' ').filter(Boolean));requestAnimationFrame(()=>h.map?.invalidateSize());}
 
  /* Player: tap to put the pin; the pin can be moved until the reveal. */
- function guess(root,{key,view,point,onPick}){
+ function guess(root,{key,view,point,onPick,locked=false}){
   const h=holder(key,h=>{
    h.map=make(h.node,{view});h.pin=null;
    h.set=p=>{if(!p){if(h.pin){h.pin.remove();h.pin=null;}return;}const ll=[Number(p.lat),Number(p.lng)];if(h.pin)h.pin.setLatLng(ll);else h.pin=L.marker(ll,{icon:pinIcon('is-own'),interactive:false,keyboard:false}).addTo(h.map);};
-   h.map.on('click',e=>{const p={lat:Math.round(e.latlng.lat*1e5)/1e5,lng:Math.round(L.Util.wrapNum(e.latlng.lng,[-180,180],true)*1e5)/1e5};if(Math.abs(p.lat)>85)return;h.set(p);h.onPick?.(p);});
+   h.map.on('click',e=>{if(h.locked)return;const p={lat:Math.round(e.latlng.lat*1e5)/1e5,lng:Math.round(L.Util.wrapNum(e.latlng.lng,[-180,180],true)*1e5)/1e5};if(Math.abs(p.lat)>85)return;h.set(p);h.onPick?.(p);});
   });
-  h.onPick=onPick;if(point!==undefined)h.set(point);
+  h.onPick=onPick;h.locked=locked;h.node.classList.toggle('is-locked',locked);if(point!==undefined)h.set(point);
   place(root,h);return h;
  }
 
@@ -79,7 +79,7 @@
    for(const r of results||[]){if(r.lat===null||r.lat===undefined)continue;const ll=[Number(r.lat),Number(r.lng)];points.push(ll);
     // A line to the place only where the distance is measured to that place.
     if(!area)L.polyline([ll,t],{color:'#6b6b6b',weight:1.5,dashArray:'4 5',interactive:false}).addTo(group);
-    L.marker(ll,{icon:pinIcon(r.id===own?'is-own':'is-guess',names?esc(r.name):''),title:r.name+': '+r.value+' km',keyboard:false}).addTo(group);}
+    L.marker(ll,{icon:pinIcon(r.id===own?'is-own':'is-guess',names?esc(r.name):''),title:r.name+(r.value!=null?': '+r.value+' km':''),keyboard:false}).addTo(group);}
    if(area?.type!=='country')L.marker(t,{icon:pinIcon('is-target',''),title:'Gesuchter Ort',zIndexOffset:1000,keyboard:false}).addTo(group);
    let areaBounds=null;
    h.fit=()=>{h.map.invalidateSize();const b=L.latLngBounds(points.length||!areaBounds?points.concat([t]):[t]);if(areaBounds)b.extend(areaBounds);if(b.getNorthEast().equals(b.getSouthWest()))h.map.setView(t,6,{animate:false});else h.map.fitBounds(b,{padding:[36,36],maxZoom:8,animate:false});};

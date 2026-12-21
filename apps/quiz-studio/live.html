@@ -65,8 +65,14 @@ h2{font-size:1.15rem;margin:0 0 12px;letter-spacing:-.02em}
 <link rel="stylesheet" href="rich-text.css?v=design-1">
 <script src="rich-text.js?v=design-1"></script>
 <script src="play-modes.js"></script>
-<script src="pin.js?v=media-1"></script>
-<link rel="stylesheet" href="pin.css?v=design-1">
+<script src="pin.js?v=map-1"></script>
+<link rel="stylesheet" href="pin.css?v=map-1">
+<link rel="stylesheet" href="vendor/leaflet.css">
+<link rel="stylesheet" href="closer/map.css?v=1">
+<script src="vendor/leaflet.min.js"></script>
+<script src="vendor/topojson-client.min.js"></script>
+<script src="closer/map.js?v=4"></script>
+<script src="pin-map.js?v=1"></script>
 <link rel="stylesheet" href="play-modes.css?v=flat-1">
 <link rel="stylesheet" href="../../shared/live-sidebar.css">
 <link rel="stylesheet" href="theme.css?v=design-1">
@@ -112,7 +118,7 @@ function qstate(){if(!session||!Array.isArray(session.question_states))return {}
 function activeQuestion(){const qs=session&&session.quiz_snapshot&&session.quiz_snapshot.questions;const i=session?session.current_index:-1;return Array.isArray(qs)&&i>=0&&i<qs.length?qs[i]:null;}
 function displayMedia(media){if(!media||!media.data)return '';const src=esc(media.data);if(media.type==='image'&&/^data:image\//i.test(media.data))return '<img class="media" src="'+src+'" alt="Bild zur Frage">';if(media.type==='audio'&&/^data:audio\//i.test(media.data))return '<audio class="media media-audio" controls preload="metadata" src="'+src+'"></audio>';if(media.type==='video'&&/^data:video\//i.test(media.data))return '<video class="media" controls preload="metadata" src="'+src+'"></video>';return '';}
 function choices(q){if(!q)return [];if(q.type==='single'||q.type==='multiple')return q.options||[];if(q.type==='truefalse')return [{id:'true',text:'Wahr',correct:q.correct===true},{id:'false',text:'Falsch',correct:q.correct===false}];if(q.type==='ranking')return q.items||[];return [];}
-function responseText(q,a){if(q?.type==='pin')return QuizPin.point(a)?'Pin: '+a.x.toLocaleString('de-DE')+' % / '+a.y.toLocaleString('de-DE')+' %':'Kein Pin';if(a===null||a===undefined)return 'Keine Antwort';if(q.type==='single'){const o=(q.options||[]).find(x=>x.id===a);return o?o.text:'Antwort';}if(q.type==='multiple'){return Array.isArray(a)?a.map(id=>{const o=(q.options||[]).find(x=>x.id===id);return o?o.text:id;}).join(' · '):String(a);}if(q.type==='truefalse')return a===true?'Wahr':a===false?'Falsch':'Keine Antwort';if(q.type==='ranking')return Array.isArray(a)?a.map((id,i)=>{const o=(q.items||[]).find(x=>x.id===id);return (i+1)+'. '+(o?o.text:id);}).join(' → '):String(a);return String(a);}
+function responseText(q,a){if(QuizPinMap.isMap(q))return QuizPinMap.answerText(a);if(q?.type==='pin')return QuizPin.point(a)?'Pin: '+a.x.toLocaleString('de-DE')+' % / '+a.y.toLocaleString('de-DE')+' %':'Kein Pin';if(a===null||a===undefined)return 'Keine Antwort';if(q.type==='single'){const o=(q.options||[]).find(x=>x.id===a);return o?o.text:'Antwort';}if(q.type==='multiple'){return Array.isArray(a)?a.map(id=>{const o=(q.options||[]).find(x=>x.id===id);return o?o.text:id;}).join(' · '):String(a);}if(q.type==='truefalse')return a===true?'Wahr':a===false?'Falsch':'Keine Antwort';if(q.type==='ranking')return Array.isArray(a)?a.map((id,i)=>{const o=(q.items||[]).find(x=>x.id===id);return (i+1)+'. '+(o?o.text:id);}).join(' → '):String(a);return String(a);}
 function leaderboardRows(){return serverLeaderboard;}
 function leaderboardMarkup(){
  const rows=leaderboardRows();
@@ -193,9 +199,13 @@ function questionBody(q,idx,st){
   }).join('')+'</div>';
   if(revealed&&q.type==='truefalse')body='<div class="correct-note">Lösung: '+(q.correct?'Wahr':'Falsch')+'</div>';
  }else if(q.type==='shortanswer'&&revealed){body='<div class="correct-note">Akzeptierte Antworten: '+esc((q.answers||[]).join(' · '))+'</div>';}
+ if(QuizPinMap.isMap(q))return QuizPinMap.liveMarkup(q,idx,{revealed,responses:pinResponses(idx),beamer:BEAMER});
  if(q.type==='pin')body=QuizPin.markup(q,{showTarget:revealed,markers:revealed?responses.filter(r=>r.question_index===idx).map(r=>({id:r.participant_id,name:participants.find(p=>p.id===r.participant_id)?.name||'Teilnehmende Person',answer:r.answer,correct:r.is_correct})):[]});
  return body;
 }
+// Map pins: every answer with the name of the person (answers arrive only after the reveal).
+function pinResponses(idx){return responses.filter(r=>r.question_index===idx).map(r=>({id:r.participant_id,name:participants.find(p=>p.id===r.participant_id)?.name||'Teilnehmende Person',answer:r.answer}));}
+function mountPinMap(q,st){if(QuizPinMap.isMap(q))QuizPinMap.mountLive(app,q,session.current_index,{revealed:!!st.revealed,responses:pinResponses(session.current_index)});else QuizPinMap.drop();}
 // Evaluated answers of a classic question; the server sends them only after the solution is shown.
 function answerRowsMarkup(q,idx,st){
  return st.revealed&&(!st.mode||st.mode==='classic')?responses.filter(r=>r.question_index===idx).map(r=>{
@@ -252,6 +262,7 @@ function renderBeamerWindow(){
  if(slot){const key=session.id+':'+slot.dataset.beamerMedia;if(beamerMedia&&beamerMedia.key===key)slot.replaceWith(beamerMedia.node);else{slot.innerHTML=displayMedia(activeQuestion().media);beamerMedia={key,node:slot};}}else beamerMedia=null;
  const q=activeQuestion(),pin=app.querySelector('[data-quiz-pin]');
  if(q?.type==='pin'&&pin)QuizPin.mount(pin,q,{showTarget:!!qstate().revealed});
+ mountPinMap(q,qstate());
  app.querySelectorAll('[data-beamer-qr]').forEach(el=>{try{if(typeof window.QRCode!=='function')return;new QRCode(el,{text:joinUrl(),width:360,height:360,colorDark:'#329a77',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.M});el.removeAttribute('title');}catch(e){}});
  updateTimer();fitBeamer();
  app.querySelectorAll('.beamer-stage img').forEach(img=>{if(!img.complete)img.addEventListener('load',fitBeamer,{once:true});});
@@ -292,6 +303,7 @@ function renderPresenter(){
   main='<div class="panel question-panel presenter-controls">'+questionToolbar(q,idx,count,st)+'<div class="presenter-question">'+QuizRichText.render(q)+'</div>'+media+(st.mode&&st.mode!=='classic'?raceMarkup(st):'')+presenterAnswers(q,idx,st)+'</div>';
  }
  app.innerHTML=header()+(actionError?'<p class="notice" role="alert">'+esc(actionError)+'</p>':'')+'<div class="layout presenter-layout"><div class="main-col">'+main+'</div><aside class="side-col live-sidebar" tabindex="0" aria-label="Punktestand und Spielstatus">'+(st.mode&&st.mode!=='classic'&&session.status==='running'?raceQueue(st):'')+'<div class="panel ranking-panel"><div class="ranking-heading"><div><h2>Rangliste</h2></div>'+lockButton()+'</div><div id="leaderboard">'+leaderboardMarkup()+'</div></div></aside></div>';
+ QuizPinMap.drop();
  updateTimer();
 }
 function header(){
@@ -350,6 +362,7 @@ function render(){
 
  app.innerHTML=header()+(actionError?'<p class="notice" role="alert">'+esc(actionError)+'</p>':'')+'<div class="layout"><div class="main-col">'+renderQuestion()+'</div><aside class="side-col live-sidebar" tabindex="0" aria-label="Punktestand und Spielstatus">'+(st.mode&&st.mode!=='classic'?raceQueue(st):'')+'<div class="panel ranking-panel"><div class="ranking-heading"><div><h2>Rangliste</h2></div>'+lockButton()+'</div><div id="leaderboard">'+leaderboardMarkup()+'</div></div></aside></div>';
  if(q?.type==='pin')QuizPin.mount(app.querySelector('[data-quiz-pin]'),q,{showTarget:!!st.revealed});
+ mountPinMap(q,st);
  updateTimer();
 }
 async function loadSession(){
@@ -378,7 +391,7 @@ async function createFromQuiz(quizId){
  const store=createLibraryStore(db,'quiz');const library=await store.load(user);
  if(!library)throw new Error('Noch keine Quizbibliothek gespeichert.');
  const source=(library.quizzes||[]).find(q=>q.id===quizId);
- const quiz=source?{...source,rules_version:1,questions:source.questions.map(q=>({...q,playMode:q.type==='pin'?'classic':QuizModes.normalise(q.playMode)}))}:null;
+ const quiz=source?{...source,rules_version:1,questions:source.questions.map(q=>QuizPinMap.clean({...q,playMode:q.type==='pin'?'classic':QuizModes.normalise(q.playMode)}))}:null;
  if(!quiz)throw new Error('Quiz nicht gefunden. Prüfe, ob es bereits in der Cloud gespeichert wurde.');
  if(!quiz.questions||!quiz.questions.length)throw new Error('Dieses Quiz enthält noch keine Fragen.');
  for(const q of quiz.questions){if(q.type==='pin'&&q.media?.type==='image'&&/^data:image\//.test(q.media.data||'')){try{q.media={...q.media,data:await shrinkPinImage(q.media.data)};}catch(e){/* keep the original picture */}}}

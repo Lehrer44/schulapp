@@ -2,3 +2,25 @@
 
 .quiz-pin-legend .marker-name.correct{color:#047857;font-weight:750}
 .quiz-pin-legend .marker-name.wrong{color:#be123c;font-weight:750}
+
+/* Pin source: picture or map */
+.pin-source{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0 4px}
+.pin-source-label{font-size:14px;font-weight:700}
+.pin-source-btn{min-height:40px;padding:8px 16px;border:2px solid #cbd5e1;border-radius:var(--qs-radius-sm,8px);background:#fff;color:#1e293b;font-weight:700;cursor:pointer}
+.pin-source-btn:hover{border-color:#94a3b8}
+.pin-source-btn.is-active{border-color:var(--flat-green,#329a77);background:#e8f5ef;color:#14532d}
+.pin-source-btn:focus-visible{outline:3px solid #4f46e5;outline-offset:2px}
+.pin-map-editor{display:grid;gap:8px;margin-top:8px;min-width:0}
+.pin-map-kinds{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:8px 12px;border:1px solid #cbd5e1;border-radius:var(--qs-radius-sm,8px)}
+.pin-map-kinds legend{padding:0 4px;font-size:13px;font-weight:700}
+.pin-map-kinds label{display:inline-flex;align-items:center;gap:6px;font-size:14px;cursor:pointer}
+.pin-map-help,.pin-map-tip,.pin-map-viewstate{margin:0;font-size:13px;line-height:1.5;color:#64748b}
+.pin-map-radius,.pin-map-coords{display:grid;gap:4px;font-size:13px;font-weight:700;max-width:340px}
+.pin-map-radius[hidden]{display:none}
+.pin-map-radius input,.pin-map-coords input{padding:9px;border:1px solid #cbd5e1;border-radius:var(--qs-radius-sm,8px);background:#fff;color:#1e293b;font:inherit;font-weight:400}
+.pin-map-state{margin:0;font-weight:700;font-size:14px}
+.pin-map-view{display:flex;flex-wrap:wrap;gap:8px}
+.pin-map-view button{padding:8px 12px;border:1px solid #cbd5e1;border-radius:var(--qs-radius-sm,8px);background:#fff;color:#1e293b;cursor:pointer;font-size:13px}
+.quiz-pin-map{margin:12px 0}
+.closer-map.is-locked{cursor:default}
+body[data-studio="quiz"] #app .pin-source-btn.is-active{background:var(--flat-green,#329a77);border-color:var(--flat-green,#329a77);color:#fff}
