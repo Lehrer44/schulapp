@@ -33,7 +33,7 @@ async function rpc(name,args,host){
   const host=await page(true,{width:1280,height:900});await host.goto(base+'/apps/quiz-studio/index.html');await host.locator('#memoLibrary .empty').waitFor();
   assert.equal(await host.locator('#memoLibrary h2').innerText(),'Merken');
   await host.locator('#memoLibrary a').click();await host.waitForURL('**/memo/index.html');await host.locator('[data-action="edit-question"]').first().waitFor();
-  assert.equal(await host.locator('[data-action="edit-question"]').count(),10);
+  assert.equal(await host.locator('[data-action="edit-question"]').count(),20);
   await host.waitForFunction(()=>[...document.querySelectorAll('img.memo-thumb')].every(i=>i.naturalWidth>0));
   await host.getByText('Wie viele rote Kreise waren zu sehen?',{exact:false}).waitFor();
   // New picture: upload, three tasks of different kinds, validation before saving.
@@ -54,7 +54,7 @@ async function rpc(name,args,host){
   assert.equal(await host.locator('[data-action="add-task"]').count(),0,'At most three questions per picture');
   await shot(host,'editor-desktop');
   await host.locator('#questionForm [type="submit"]').click();await host.getByText('Bild gespeichert.',{exact:true}).waitFor();
-  assert.equal(await host.locator('[data-action="edit-question"]').count(),11);
+  assert.equal(await host.locator('[data-action="edit-question"]').count(),21);
   const saved=JSON.parse(sql("select tasks from private.memo_questions where tasks->0->>'question' like 'Wie viele blaue%'"));
   assert.equal(saved[0].answer,3);assert.equal(saved[1].kind,'pin');assert(Math.abs(saved[1].x-41.25)<1&&Math.abs(saved[1].y-60)<1,JSON.stringify(saved[1]));assert.equal(saved[2].correct,1);
   // Editing keeps the picture and the pin target.

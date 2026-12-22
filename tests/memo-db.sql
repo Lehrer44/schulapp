@@ -27,9 +27,9 @@ begin
  insert into auth.users values(u),(other);
  assert public.memo_question_list()->>'error'='NOT_AUTHENTICATED';
  perform set_config('request.jwt.claim.sub',u::text,false);
- -- Ten starter pictures per teacher with 3 valid tasks each; pictures are fetched one by one.
- j:=public.memo_question_list();assert jsonb_array_length(j->'questions')=10,j::text;
- assert (select seeded from private.memo_catalogs where owner_id=u)=10;
+ -- Twenty starter pictures per teacher with 3 valid tasks each; pictures are fetched one by one.
+ j:=public.memo_question_list();assert jsonb_array_length(j->'questions')=20,j::text;
+ assert (select seeded from private.memo_catalogs where owner_id=u)=20;
  assert (select bool_and(private.memo_clean_tasks(st.tasks)=st.tasks) from private.memo_starters st),'starter tasks are valid';
  assert public.memo_question_list()->'questions'=j->'questions','no second copy';
  assert (select bool_and(jsonb_array_length(v->'tasks')=3) from jsonb_array_elements(j->'questions') v);
@@ -63,7 +63,7 @@ begin
  assert public.memo_question_delete(q)->>'ok'='true';
  assert exists(select 1 from private.memo_images where id=img),'picture still used by the saved game';
  assert public.memo_question_image(img)->>'ok'='true';
- assert public.memo_create(11,null)->>'error'='NOT_ENOUGH_QUESTIONS';
+ assert public.memo_create(21,null)->>'error'='NOT_ENOUGH_QUESTIONS';
  assert public.memo_create(31,null)->>'error'='INVALID_ROUND_COUNT';
 
  -- Game: picture visible, then hidden, answers, reveal.
@@ -157,12 +157,12 @@ begin
  -- An account from before the starter table (two starters received) gets exactly the new ones, once.
  insert into auth.users values(old);insert into private.memo_catalogs(owner_id,seeded) values(old,2);
  perform set_config('request.jwt.claim.sub',old::text,false);
- assert jsonb_array_length(public.memo_question_list()->'questions')=8;
- assert jsonb_array_length(public.memo_question_list()->'questions')=8,'no duplicates';
- assert (select seeded from private.memo_catalogs where owner_id=old)=10;
+ assert jsonb_array_length(public.memo_question_list()->'questions')=18;
+ assert jsonb_array_length(public.memo_question_list()->'questions')=18,'no duplicates';
+ assert (select seeded from private.memo_catalogs where owner_id=old)=20;
  -- A starter added later reaches existing accounts on their next visit.
- insert into private.memo_starters select 11,data,aspect,seconds,tasks from private.memo_starters where sort=3;
- assert jsonb_array_length(public.memo_question_list()->'questions')=9;
- delete from private.memo_starters where sort=11;
+ insert into private.memo_starters select 1000,data,aspect,seconds,tasks from private.memo_starters where sort=3;
+ assert jsonb_array_length(public.memo_question_list()->'questions')=19;
+ delete from private.memo_starters where sort=1000;
 end;$$;
 select 'PASS: Merken: starter pictures are delivered once to new and existing accounts' as result;
